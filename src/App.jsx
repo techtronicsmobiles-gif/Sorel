@@ -8,7 +8,7 @@ import './App.css'
 const Sell = lazy(() => import('./pages/Sell'))
 const Orders = lazy(() => import('./pages/Orders'))
 const Account = lazy(() => import('./pages/Account'))
-const Admin = lazy(() => import('./pages/Admin'))
+const AdminPortal = lazy(() => import('./admin/AdminPortal'))
 const Contact = lazy(() => import('./pages/Contact'))
 const ImageCredits = lazy(() => import('./pages/ImageCredits'))
 export default function App() {
@@ -28,7 +28,6 @@ export default function App() {
               <Route path="login" element={<Account login />} />
               <Route path="account/:tab?" element={<Account />} />
               <Route path="image-credits" element={<ImageCredits />} />
-              <Route path="admin" element={<Admin />} />
               <Route path="contact" element={<Contact />} />
               <Route
                 path="*"
@@ -46,6 +45,7 @@ export default function App() {
                 }
               />
             </Route>
+            <Route path="admin/*" element={<AdminPortal />} />
           </Routes>
 
       </BrowserRouter>

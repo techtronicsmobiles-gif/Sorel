@@ -1,0 +1,217 @@
+.sorel-admin {
+  display: flex;
+  min-height: 100vh;
+  background: #f4f8f5;
+  color: #142721;
+}
+
+.sorel-admin-sidebar {
+  width: 256px;
+  flex-shrink: 0;
+  background: #073b31;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+}
+
+.sorel-admin-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+
+.sorel-admin-brand img {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: #fff;
+  padding: 2px;
+}
+
+.sorel-admin-nav {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.sorel-admin-nav-group {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: rgba(167, 243, 208, 0.8);
+  padding: 0.75rem 0.65rem 0.25rem;
+}
+
+.sorel-admin-nav a {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0.7rem;
+  border-radius: 8px;
+  font-size: 0.86rem;
+  color: rgba(255, 255, 255, 0.82);
+  transition: background 0.15s;
+}
+
+.sorel-admin-nav a:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+
+.sorel-admin-nav a.active {
+  background: #00684f;
+  color: #fff;
+  font-weight: 600;
+}
+
+.sorel-admin-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.sorel-admin-topbar {
+  background: #fff;
+  border-bottom: 1px solid #dbe5df;
+  padding: 0.9rem 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+
+.sorel-admin-content {
+  padding: 1.5rem;
+  max-width: 1280px;
+  width: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.sorel-admin-card {
+  background: #fff;
+  border: 1px solid #dbe5df;
+  border-radius: 14px;
+  padding: 1.25rem;
+}
+
+.sorel-admin-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+}
+
+.sorel-admin-form-grid {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  align-items: end;
+}
+
+.sorel-admin-table-wrap {
+  overflow-x: auto;
+}
+
+.sorel-admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+
+.sorel-admin-table th {
+  text-align: left;
+  padding: 0.65rem 0.75rem;
+  background: #f4f8f5;
+  color: #526760;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  border-bottom: 1px solid #dbe5df;
+}
+
+.sorel-admin-table td {
+  padding: 0.7rem 0.75rem;
+  border-bottom: 1px solid #edf2ef;
+}
+
+.sorel-admin-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.55rem 0.95rem;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  background: #00684f;
+  color: #fff;
+}
+
+.sorel-admin-btn.secondary {
+  background: #f4f8f5;
+  color: #073b31;
+  border: 1px solid #c3d3cb;
+}
+
+.sorel-admin-btn.danger {
+  background: #dc2626;
+  color: #fff;
+}
+
+.sorel-admin-badge {
+  display: inline-block;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  background: #e8f2ec;
+  color: #073b31;
+}
+
+.sorel-admin-error {
+  padding: 0.85rem 1rem;
+  border-radius: 10px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+  font-size: 0.86rem;
+}
+
+.sorel-admin-login {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f4f8f5;
+  padding: 1.5rem;
+}
+
+@media (max-width: 900px) {
+  .sorel-admin-sidebar {
+    display: none;
+  }
+  .sorel-admin-sidebar.open {
+    display: flex;
+    position: fixed;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    z-index: 50;
+  }
+}
