@@ -1,0 +1,17 @@
+export const brands = [
+  { id: "apple", name: "Apple", logo: "/brands/apple.webp" },
+  { id: "samsung", name: "Samsung", logo: "/brands/samsung.webp" },
+  { id: "oneplus", name: "OnePlus", logo: "/brands/oneplus.webp" },
+  { id: "xiaomi", name: "Xiaomi", logo: "/brands/xiaomi.webp" },
+  { id: "vivo", name: "vivo", logo: "/brands/vivo.webp" },
+  { id: "oppo", name: "OPPO", logo: "/brands/oppo.webp" },
+  { id: "google", name: "Google Pixel", logo: "/brands/google.webp" },
+  { id: "nothing", name: "Nothing", logo: "/brands/nothing.webp" },
+  { id: "redmi", name: "Redmi", logo: "/brands/redmi.webp" },
+  { id: "poco", name: "POCO", logo: "/brands/poco.webp" },
+  { id: "realme", name: "realme", logo: "/brands/realme.webp" },
+  { id: "motorola", name: "Motorola", logo: "/brands/motorola.webp" },
+  { id: "iqoo", name: "iQOO", logo: "/brands/iqoo.webp" },
+  { id: "nokia", name: "Nokia", logo: "/brands/nokia.webp" },
+  { id: "asus", name: "ASUS", logo: "/brands/asus.webp" },
+]

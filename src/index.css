@@ -1,0 +1,144 @@
+@import '@fontsource-variable/inter/wght.css';
+@import 'tailwindcss';
+
+:root {
+  font-family: 'Inter Variable', Inter, system-ui, sans-serif;
+  color: #142721;
+  background: #fff;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  --green: #00684f;
+  --deep: #073b31;
+  --muted: #526760;
+  --line: #dbe5df;
+  --soft: #f4f8f5;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  min-width: 280px;
+}
+h1,
+h2,
+h3,
+p,
+blockquote {
+  margin: 0;
+}
+h1,
+h2,
+h3 {
+  line-height: 1.14;
+  letter-spacing: -0.045em;
+  font-weight: 650;
+  text-wrap: balance;
+}
+h1 {
+  font-size: clamp(2.05rem, 4.2vw, 3.45rem);
+}
+h2 {
+  font-size: clamp(1.65rem, 2.8vw, 2.45rem);
+}
+h3 {
+  font-size: 1.15rem;
+  letter-spacing: -0.025em;
+}
+p {
+  line-height: 1.65;
+  color: var(--muted);
+}
+a {
+  color: inherit;
+  text-decoration: none;
+}
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+button,
+summary,
+select {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+summary:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid #00866d;
+  outline-offset: 3px;
+}
+label:has(input:focus-visible),
+label:has(select:focus-visible) {
+  outline-color: var(--green);
+}
+button {
+  border: 0;
+}
+svg {
+  flex-shrink: 0;
+}
+input:not([type='radio']),
+select,
+textarea {
+  display: block;
+  border: 1px solid #adbbb4;
+  border-radius: 8px;
+  padding: 0.71rem 0.85rem;
+  width: 100%;
+  background: #fff;
+  color: #172b24;
+  min-height: 46px;
+}
+select {
+  appearance: none;
+  padding-right: 2em;
+  background: #fff
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23334740' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+    right 0.65em center/1em no-repeat;
+}
+input:read-only {
+  background: var(--soft);
+}
+label {
+  display: grid;
+  gap: 0.45rem;
+  font-size: 0.93rem;
+  font-weight: 560;
+}
+fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 1.25rem 0;
+}
+small {
+  font-size: 0.83rem;
+}
+:focus:not(:focus-visible) {
+  outline: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
