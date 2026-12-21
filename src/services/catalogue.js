@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { brands as fallbackBrands } from '../data/brands'
 import { models as fallbackModels } from '../data/models'
 import { variants as fallbackVariants } from '../data/variants'
@@ -6,51 +7,108 @@ import { apiRequest } from './api'
 let liveBrands = fallbackBrands
 let liveModels = fallbackModels
 let liveVariants = fallbackVariants
+let liveFaqs = []
+let liveSettings = {}
 let hydrated = false
+let hydratingPromise = null
+let version = 0
+const listeners = new Set()
 
-export async function hydrateCatalogueFromBackend() {
-  if (hydrated) return { brands: liveBrands, models: liveModels, variants: liveVariants }
-  try {
-    const [bRows, mRows, vRows] = await Promise.all([
-      apiRequest('/api/catalogue/brands'),
-      apiRequest('/api/catalogue/models'),
-      apiRequest('/api/catalogue/variants'),
-    ])
-    if (Array.isArray(bRows) && bRows.length > 0) {
-      liveBrands = bRows.map((b) => ({
-        id: b.slug,
-        uuid: b.id,
-        name: b.name,
-        logo: b.logo_url,
-      }))
-    }
-    if (Array.isArray(mRows) && mRows.length > 0) {
-      liveModels = mRows.map((m) => ({
-        id: m.slug,
-        uuid: m.id,
-        brandId: m.brands?.slug || m.brand_id,
-        name: m.name,
-        popular: Boolean(m.is_popular),
-        image_url: m.image_url,
-        image_alt: m.name,
-      }))
-    }
-    if (Array.isArray(vRows) && vRows.length > 0) {
-      liveVariants = vRows.map((v) => ({
-        id: v.sku?.toLowerCase() || v.id,
-        uuid: v.id,
-        modelId: v.device_models?.slug || v.model_id,
-        ram: v.ram_gb ? `${v.ram_gb} GB` : undefined,
-        storage: v.storage_gb === 1024 ? '1 TB' : `${v.storage_gb} GB`,
-        colours: v.colours || [],
-        basePrice: Number(v.base_price),
-      }))
-    }
-    hydrated = true
-  } catch {
-    // Keep approved baseline catalogue when backend DB is not configured locally.
+function notify() {
+  version += 1
+  for (const fn of listeners) fn(version)
+}
+
+export function applyCatalogueBootstrap({ brands, models, variants, faqs, settings } = {}) {
+  if (Array.isArray(brands) && brands.length > 0) {
+    liveBrands = brands.map((b) => ({
+      id: b.slug,
+      uuid: b.id,
+      name: b.name,
+      logo: b.logo_url,
+    }))
   }
-  return { brands: liveBrands, models: liveModels, variants: liveVariants }
+  if (Array.isArray(models) && models.length > 0) {
+    liveModels = models.map((m) => ({
+      id: m.slug,
+      uuid: m.id,
+      brandId: m.brands?.slug || m.brand_id,
+      name: m.name,
+      series: m.series || null,
+      popular: Boolean(m.is_popular),
+      image_url: m.image_url,
+      image_alt: m.name,
+    }))
+  }
+  if (Array.isArray(variants) && variants.length > 0) {
+    liveVariants = variants.map((v) => ({
+      id: v.sku?.toLowerCase() || v.id,
+      uuid: v.id,
+      modelId: v.device_models?.slug || v.model_id,
+      ram: v.ram_gb ? `${v.ram_gb} GB` : undefined,
+      storage: v.storage_gb === 1024 ? '1 TB' : `${v.storage_gb} GB`,
+      label: v.label,
+      colours: v.colours || [],
+      basePrice: Number(v.base_price),
+      minPrice: Number(v.min_price || 500),
+    }))
+  }
+  if (Array.isArray(faqs)) liveFaqs = faqs
+  if (settings && typeof settings === 'object') liveSettings = settings
+  hydrated = true
+  notify()
+}
+
+export async function hydrateCatalogueFromBackend({ force = false } = {}) {
+  if (hydrated && !force) {
+    return { brands: liveBrands, models: liveModels, variants: liveVariants }
+  }
+  if (hydratingPromise && !force) return hydratingPromise
+
+  hydratingPromise = (async () => {
+    try {
+      const boot = await apiRequest('/api/bootstrap', { auth: false })
+      if (boot?.brands) {
+        applyCatalogueBootstrap(boot)
+        return { brands: liveBrands, models: liveModels, variants: liveVariants, locations: boot.locations }
+      }
+    } catch {
+      try {
+        const [bRows, mRows, vRows] = await Promise.all([
+          apiRequest('/api/catalogue/brands', { auth: false }),
+          apiRequest('/api/catalogue/models', { auth: false }),
+          apiRequest('/api/catalogue/variants', { auth: false }),
+        ])
+        applyCatalogueBootstrap({ brands: bRows, models: mRows, variants: vRows })
+      } catch {
+        // Keep baseline catalogue when offline
+      }
+    } finally {
+      hydratingPromise = null
+    }
+    return { brands: liveBrands, models: liveModels, variants: liveVariants }
+  })()
+
+  return hydratingPromise
+}
+
+export function useCatalogue() {
+  const [, setTick] = useState(version)
+  useEffect(() => {
+    listeners.add(setTick)
+    if (!hydrated) void hydrateCatalogueFromBackend()
+    return () => {
+      listeners.delete(setTick)
+    }
+  }, [])
+  return {
+    hydrated,
+    brands: liveBrands,
+    models: liveModels,
+    variants: liveVariants,
+    faqs: liveFaqs,
+    settings: liveSettings,
+  }
 }
 
 export const getBrands = () => liveBrands
@@ -66,3 +124,5 @@ export const getModel = (id) => liveModels.find((model) => model.id === id)
 export const getBrand = (id) => liveBrands.find((brand) => brand.id === id)
 export const getPopularModels = () => liveModels.filter((model) => model.popular)
 export const getModels = () => liveModels
+export const getPublicFaqs = () => liveFaqs
+export const getPublicSettings = () => liveSettings

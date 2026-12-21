@@ -1,4 +1,4 @@
-import { deviceImages } from './deviceImages'
+import { deviceImages } from './deviceImages.js'
 
 const entries = [
   { id: "iphone-16", brandId: "apple", name: "iPhone 16", popular: true },

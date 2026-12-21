@@ -1,4 +1,4 @@
-﻿import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { ChevronLeft } from "lucide-react";
 import {
@@ -8,14 +8,11 @@ import {
   SearchBox,
 } from "../components/UI";
 import {
-  getBrand,
-  getBrands,
-  getModel,
-  getModelsByBrand,
   getVariants,
   searchModels,
+  useCatalogue,
 } from "../services/catalogue";
-import { calculateEstimate, money } from "../services/valuation";
+import { calculateEstimate, money, requestServerQuotation } from "../services/valuation";
 import {
   basicQuestions,
   defects,
@@ -23,18 +20,16 @@ import {
   functions,
   accessories,
 } from "../data/assessmentQuestions";
-import {
-  createBooking,
-  read,
-  save,
-  session,
-  setSession,
-} from "../services/demo";
-import Assessment, { DemoLogin } from "../features/sell/Assessment";
+import { read, save } from "../services/demo";
+import { useAuth } from "../services/auth";
+import { apiRequest } from "../services/api";
+import Assessment, { CustomerAuthModal } from "../features/sell/Assessment";
 import BookingForm from "../features/sell/BookingForm";
 import Estimate from "../features/sell/Estimate";
 import "../features/sell/evaluation.css";
+
 function seriesOf(model) {
+  if (model.series) return model.series;
   const name = model.name.replace(
     /^(Samsung |Galaxy |Lenovo |Moto |Motorola |vivo |OPPO |realme |Redmi |POCO |OnePlus |Xiaomi )/i,
     "",
@@ -42,21 +37,23 @@ function seriesOf(model) {
   const match = name.match(/^(?:Galaxy )?([A-Za-z]+)(?=\d|\s|$)/);
   return (match?.[1] || model.name.split(" ")[0]) + " Series";
 }
-function Catalogue({ brand }) {
+
+function Catalogue({ brand, brands, models }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("All");
-  const models = brand ? getModelsByBrand(brand.id) : [];
-  const series = [...new Set(models.map(seriesOf))];
+  const brandModels = brand ? models.filter((m) => m.brandId === brand.id) : [];
+  const series = [...new Set(brandModels.map(seriesOf))];
   const found = brand
-    ? models.filter(
+    ? brandModels.filter(
         (m) =>
           m.name.toLowerCase().includes(query.trim().toLowerCase()) &&
           (filter === "All" || seriesOf(m) === filter),
       )
-    : getBrands().filter((b) =>
+    : brands.filter((b) =>
         b.name.toLowerCase().includes(query.trim().toLowerCase()),
       );
   const matches = !brand && query.trim() ? searchModels(query) : [];
+
   const modelCard = (m) => (
     <Link
       className="ev-model"
@@ -67,6 +64,7 @@ function Catalogue({ brand }) {
       <strong>{m.name}</strong>
     </Link>
   );
+
   return (
     <div className="wrap page ev-flow">
       <nav className="ev-breadcrumb" aria-label="Breadcrumb">
@@ -125,23 +123,31 @@ function Catalogue({ brand }) {
     </div>
   );
 }
+
 function DeviceJourney({ brand, model, step }) {
   const navigate = useNavigate();
+  const auth = useAuth();
   const key = "draft:" + model.id;
+
   const [draft, setDraft] = useState(() => {
-    const mobile = session() || "";
     const old = read(key, {}, sessionStorage);
-    return old.workflow === 2
+    return old.workflow === 3
       ? old
       : {
-          workflow: 2,
+          workflow: 3,
           answers: {},
           completed: [],
           variantId: old.variantId,
-          contact: { ...(mobile ? read("profile:" + mobile, {}) : {}), mobile },
+          quotation: null,
+          idempotencyKey: null,
+          contact: {},
         };
   });
-  const [login, setLogin] = useState(false);
+  const [showAuth, setShowAuth] = useState(false);
+  const [quoteLoading, setQuoteLoading] = useState(false);
+  const [quoteError, setQuoteError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
   const root = "/sell/" + brand.id + "/" + model.id;
   const variants = getVariants(model.id);
   const variant = variants.find((v) => v.id === draft.variantId);
@@ -159,28 +165,107 @@ function DeviceJourney({ brand, model, step }) {
     (variant
       ? " (" + [variant.ram, variant.storage].filter(Boolean).join("/") + ")"
       : "");
-  const estimate = variant && calculateEstimate(model, variant, answers);
-  function update(changes) {
-    const next = { ...draft, ...changes };
-    save(key, next, sessionStorage);
-    setDraft(next);
+
+  const update = useCallback(
+    (changes) => {
+      setDraft((prev) => {
+        const next = { ...prev, ...changes };
+        save(key, next, sessionStorage);
+        return next;
+      });
+    },
+    [key],
+  );
+
+  // Merge authenticated profile defaults into contact without setState-in-effect
+  const effectiveContact = {
+    name: draft.contact?.name || auth.profile?.full_name || "",
+    email: draft.contact?.email || auth.user?.email || "",
+    mobile: draft.contact?.mobile || auth.profile?.phone || "",
+    ...draft.contact,
+  };
+
+  const modelUuid = model?.uuid || "";
+  const variantUuid = variant?.uuid || "";
+  const quotationId = draft.quotation?.quotation?.id || "";
+
+  // Fetch authoritative server-side quotation on demand (retry button or booking fallback)
+  async function fetchQuote() {
+    if (!modelUuid || !variantUuid) {
+      setQuoteError("Live catalogue pricing is still loading. Please retry.");
+      return null;
+    }
+    setQuoteLoading(true);
+    setQuoteError("");
+    try {
+      const res = await requestServerQuotation({
+        modelUuid,
+        variantUuid,
+        answers,
+      });
+      update({
+        quotation: res,
+        idempotencyKey: `booking:${crypto.randomUUID()}`,
+      });
+      return res;
+    } catch (err) {
+      setQuoteError(err?.message || "Unable to compute verified price estimate.");
+      return null;
+    } finally {
+      setQuoteLoading(false);
+    }
   }
+
+  useEffect(() => {
+    if (
+      (step !== "estimate" && step !== "pickup") ||
+      !auth.user ||
+      !modelUuid ||
+      !variantUuid ||
+      quotationId
+    ) {
+      return;
+    }
+    let active = true;
+    requestServerQuotation({ modelUuid, variantUuid, answers })
+      .then((res) => {
+        if (!active) return;
+        setQuoteError("");
+        update({
+          quotation: res,
+          idempotencyKey: `booking:${crypto.randomUUID()}`,
+        });
+      })
+      .catch((err) => {
+        if (active) setQuoteError(err?.message || "Unable to compute verified price estimate.");
+      })
+      .finally(() => {
+        if (active) setQuoteLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [step, auth.user, modelUuid, variantUuid, quotationId, answers, update]);
+
   function change(id, value) {
     const next = { ...answers, [id]: value };
     if (id === "display" && value === "No")
       details.forEach((q) => delete next[q.id]);
     update({
       answers: next,
-      bookingId: null,
+      quotation: null,
+      idempotencyKey: null,
       completed: draft.completed.filter((s) => steps.indexOf(s) < index),
     });
   }
+
   const validStep = (s) =>
     s === "basic"
       ? basicQuestions.every((q) => q.choices.includes(answers[q.id]))
       : s === "screen"
         ? details.every((q) => q.choices.includes(answers[q.id]))
         : draft.completed.includes(s);
+
   const missing = steps.find((s) => !validStep(s));
   if (step && !variant) return <Navigate replace to={root} />;
   if (step && ![...steps, "estimate", "pickup"].includes(step))
@@ -190,8 +275,9 @@ function DeviceJourney({ brand, model, step }) {
     (["estimate", "pickup"].includes(step) || index > steps.indexOf(missing))
   )
     return <Navigate replace to={root + "/" + missing} />;
-  if (["estimate", "pickup"].includes(step) && !session())
+  if (["estimate", "pickup"].includes(step) && !auth.loading && !auth.user)
     return <Navigate replace to={root + "/accessories"} />;
+
   function next() {
     const nextAnswers = { ...answers };
     const items =
@@ -207,24 +293,59 @@ function DeviceJourney({ brand, model, step }) {
     });
     update({
       answers: nextAnswers,
+      quotation: null,
       completed: [...new Set([...draft.completed, step])],
     });
-    if (step === "accessories" && !session()) setLogin(true);
+    if (step === "accessories" && !auth.user) setShowAuth(true);
     else navigate(root + "/" + (steps[index + 1] || "estimate"));
   }
-  function book(contact) {
-    const id = draft.bookingId || "SR-" + crypto.randomUUID().toUpperCase();
-    update({ bookingId: id });
-    const order = createBooking(id, {
-      modelId: model.id,
-      modelName: model.name,
-      variant: [variant.ram, variant.storage].filter(Boolean).join(" · "),
-      estimate,
-      contact,
-    });
-    save("access:" + order.id, true, sessionStorage);
-    navigate("/booking/" + order.id, { replace: true });
+
+  async function book(contact) {
+    if (submitting) return;
+    setSubmitting(true);
+    try {
+      let activeQuote = draft.quotation;
+      if (!activeQuote?.quotation?.id) {
+        activeQuote = await fetchQuote();
+      }
+      if (!activeQuote?.quotation?.id) {
+        throw new Error("Could not verify server quotation. Please retry from the estimate step.");
+      }
+
+      const idempKey = draft.idempotencyKey || `booking:${crypto.randomUUID()}`;
+      update({ idempotencyKey: idempKey, contact });
+
+      const result = await apiRequest("/api/bookings", {
+        method: "POST",
+        headers: { "X-Idempotency-Key": idempKey },
+        body: {
+          quotationId: activeQuote.quotation.id,
+          customerName: contact.name,
+          customerPhone: contact.mobile,
+          customerEmail: contact.email || auth.user?.email || "",
+          addressLine1: contact.address,
+          landmark: contact.landmark || "",
+          districtId: contact.districtId,
+          cityId: contact.cityId,
+          pincode: contact.pin,
+          pickupDate: contact.date,
+          pickupSlotId: contact.pickupSlotId,
+          idempotencyKey: idempKey,
+        },
+      });
+
+      if (!result?.order?.id) {
+        throw new Error("Booking was not saved by the server. Please try again.");
+      }
+
+      // Clear draft only after server confirms database persistence
+      sessionStorage.removeItem("resale-draft-v2:" + key);
+      navigate("/booking/" + result.order.id, { replace: true });
+    } finally {
+      setSubmitting(false);
+    }
   }
+
   const back = !step
     ? "/sell/" + brand.id
     : step === "pickup"
@@ -234,6 +355,7 @@ function DeviceJourney({ brand, model, step }) {
         : index > 0
           ? root + "/" + steps[index - 1]
           : root;
+
   const summary = [
     [
       "Device Details",
@@ -265,6 +387,12 @@ function DeviceJourney({ brand, model, step }) {
         .map(([, label]) => label),
     ],
   ];
+
+  const maxVariantPrice =
+    variants.length > 0
+      ? Math.max(...variants.map((v) => v.basePrice ?? calculateEstimate(model, v, {}).base))
+      : 0;
+
   return (
     <div className="wrap page ev-flow">
       <Link className="back" to={back}>
@@ -289,7 +417,7 @@ function DeviceJourney({ brand, model, step }) {
                       name="variant"
                       checked={variant?.id === v.id}
                       onChange={() =>
-                        update({ variantId: v.id, bookingId: null })
+                        update({ variantId: v.id, quotation: null, idempotencyKey: null })
                       }
                     />
                     {[v.ram, v.storage].filter(Boolean).join("/")}
@@ -299,17 +427,9 @@ function DeviceJourney({ brand, model, step }) {
             </fieldset>
             <p>Get Upto</p>
             <strong className="ev-price">
-              {money(
-                variant
-                  ? estimate.base
-                  : Math.max(
-                      ...variants.map(
-                        (v) => calculateEstimate(model, v, {}).base,
-                      ),
-                    ),
-              )}
+              {money(variant ? (variant.basePrice ?? calculateEstimate(model, variant, {}).base) : maxVariantPrice)}
             </strong>
-            <p>100+ already sold</p>
+            <p>Doorstep inspection · Instant offer approval</p>
             <button
               className="ev-button"
               disabled={!variant}
@@ -367,28 +487,40 @@ function DeviceJourney({ brand, model, step }) {
         <Estimate
           model={model}
           name={name}
-          estimate={estimate}
+          serverQuote={draft.quotation}
+          loading={quoteLoading || auth.loading || (!quotationId && !quoteError)}
+          error={quoteError}
+          onRetry={fetchQuote}
           next={root + "/pickup"}
         />
       )}
       {step === "pickup" && (
         <section className="ev-panel">
           <BookingForm
-            contact={draft.contact}
-            setContact={(contact) => update({ contact, bookingId: null })}
+            contact={effectiveContact}
+            setContact={(contact) => update({ contact })}
             submit={book}
+            submitting={submitting}
           />
         </section>
       )}
-      {login && (
-        <DemoLogin
+      {showAuth && (
+        <CustomerAuthModal
           model={model}
           name={name}
-          onClose={() => setLogin(false)}
-          onLogin={(mobile) => {
-            setSession(mobile);
-            update({ contact: { ...draft.contact, mobile } });
-            setLogin(false);
+          onClose={() => setShowAuth(false)}
+          onLogin={(info) => {
+            if (info) {
+              update({
+                contact: {
+                  ...draft.contact,
+                  ...(info.name ? { name: info.name } : {}),
+                  ...(info.email ? { email: info.email } : {}),
+                  ...(info.mobile ? { mobile: info.mobile } : {}),
+                },
+              });
+            }
+            setShowAuth(false);
             navigate(root + "/estimate");
           }}
         />
@@ -396,10 +528,13 @@ function DeviceJourney({ brand, model, step }) {
     </div>
   );
 }
+
 export default function Sell() {
   const { brandId, modelId, step } = useParams();
-  const brand = getBrand(brandId),
-    model = getModel(modelId);
+  const { brands, models } = useCatalogue();
+  const brand = brands.find((b) => b.id === brandId);
+  const model = models.find((m) => m.id === modelId);
+
   if ((brandId && !brand) || (modelId && model?.brandId !== brandId))
     return (
       <EmptyState
@@ -412,6 +547,6 @@ export default function Sell() {
   return model ? (
     <DeviceJourney key={model.id} {...{ brand, model, step }} />
   ) : (
-    <Catalogue key={brandId || "brands"} brand={brand} />
+    <Catalogue key={brandId || "brands"} brand={brand} brands={brands} models={models} />
   );
 }

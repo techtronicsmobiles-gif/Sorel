@@ -1,67 +1,93 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { MapPin } from 'lucide-react'
-import { serviceAreas } from '../data/serviceAreas'
+import { checkPincodeServiceability } from '../services/locations'
+import { useCatalogue } from '../services/catalogue'
+import { useAuth } from '../services/auth'
 import { brandName } from '../brand'
+
 export default function Contact() {
-  const [pin, setPin] = useState(''),
-    [result, setResult] = useState('')
+  const [pin, setPin] = useState('')
+  const [result, setResult] = useState('')
+  const [checking, setChecking] = useState(false)
+  const { settings } = useCatalogue()
+  const { user } = useAuth()
+
+  async function onCheck(e) {
+    e.preventDefault()
+    setChecking(true)
+    setResult('')
+    try {
+      const res = await checkPincodeServiceability(pin.trim())
+      if (res?.serviceable && res.pincodeRecord) {
+        const area = res.pincodeRecord
+        setResult(
+          `Doorstep pickup is available in ${area.area_name || area.cities?.name} (${area.cities?.name}, ${area.districts?.name}).`
+        )
+      } else {
+        setResult('This PIN code is currently outside our active doorstep pickup coverage.')
+      }
+    } catch (err) {
+      setResult(err?.message || 'Unable to verify PIN code right now.')
+    } finally {
+      setChecking(false)
+    }
+  }
+
   return (
     <div className="wrap page">
       <div className="page-head">
         <small>{brandName} · Support</small>
         <h1>Contact &amp; pickup support</h1>
         <p>
-          Check service availability or find the details of your demo booking.
+          Verify live doorstep pickup availability or reach our support team for your booking.
         </p>
       </div>
       <div className="two-up">
         <section className="panel">
           <MapPin className="green" />
           <h2>Check your PIN code</h2>
-          <p>Demo pickup is available at selected addresses in Tamil Nadu.</p>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              const area = serviceAreas.find((a) => a.pincodes.includes(pin))
-              setResult(
-                area
-                  ? 'Demo pickup is available in ' + area.city + '.'
-                  : 'This PIN code is outside the demo pickup area.',
-              )
-            }}
-          >
+          <p>Enter your 6-digit PIN code to verify live SOREĽ doorstep pickup coverage.</p>
+          <form onSubmit={onCheck}>
             <label>
               PIN code
               <input
                 required
                 inputMode="numeric"
                 pattern="[0-9]{6}"
+                maxLength={6}
                 value={pin}
                 onChange={(e) => {
-                  setPin(e.target.value)
+                  setPin(e.target.value.replace(/\D/g, '').slice(0, 6))
                   setResult('')
                 }}
               />
             </label>
-            <button className="button">Check availability</button>
+            <button className="button" disabled={checking}>
+              {checking ? 'Checking...' : 'Check availability'}
+            </button>
             <p role="status">{result}</p>
           </form>
         </section>
         <section className="panel">
-          <h2>Booking help</h2>
+          <h2>Booking help &amp; support</h2>
           <p>
-            Use your order number to review your pickup details, follow progress
-            or cancel before collection.
+            Track pickup status, review your final offer, reschedule before collection, or open a support ticket.
           </p>
-          <Link className="button secondary" to="/track">
-            Track an order
-          </Link>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <Link className="button secondary" to="/track">
+              Track an order
+            </Link>
+            <Link className="button" to={user ? '/account/support' : '/login?next=/account/support'}>
+              Open support ticket
+            </Link>
+          </div>
           <hr />
-          <h3>Support availability</h3>
+          <h3>Support desk</h3>
           <p>
-            This local preview offers self-service support. A live contact
-            channel will be available when the service launches.
+            Email: <strong>{settings.support_email || 'support@sorel.in'}</strong>
+            <br />
+            Phone: <strong>{settings.support_phone || '+91-4652-000000'}</strong>
           </p>
         </section>
       </div>

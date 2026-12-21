@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { Download, ChevronLeft, ChevronRight, ArrowLeft } from 'lucide-react'
 import { apiRequest } from '../services/api'
-import { ALLOWED_TRANSITIONS, ORDER_STATUSES } from '../lib/order-state-machine'
+import { getAccessToken } from '../lib/supabase/browser'
+import { ALLOWED_TRANSITIONS, ORDER_STATUSES, ORDER_STATUS_META } from '../lib/order-state-machine'
 import { formatINR } from '../lib/pricing'
 
 function useAdminQuery(url) {
@@ -37,40 +39,116 @@ function useAdminQuery(url) {
   return { data, loading, error, reload }
 }
 
+function StatusPill({ status }) {
+  const meta = ORDER_STATUS_META[status] || { label: status, tone: 'neutral' }
+  const toneClass = {
+    info: 'tone-info',
+    warning: 'tone-warning',
+    success: 'tone-success',
+    danger: 'tone-danger',
+    neutral: 'tone-neutral',
+  }[meta.tone]
+  return <span className={`sorel-admin-badge ${toneClass}`}>{meta.label}</span>
+}
+
 export function AdminDashboardView() {
+  const [range, setRange] = useState('')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
+  const [districtId, setDistrictId] = useState('')
+  const [status, setStatus] = useState('')
+  const [brandId, setBrandId] = useState('')
+
+  const { data: meta } = useAdminQuery('/api/admin/meta')
+
   const qs = new URLSearchParams()
-  if (from) qs.set('from', from)
-  if (to) qs.set('to', to)
+  if (range) qs.set('range', range)
+  if (range === 'custom' && from) qs.set('from', from)
+  if (range === 'custom' && to) qs.set('to', to)
+  if (districtId) qs.set('districtId', districtId)
+  if (status) qs.set('status', status)
+  if (brandId) qs.set('brandId', brandId)
+
   const { data, loading, error, reload } = useAdminQuery(`/api/admin/dashboard?${qs}`)
   const kpis = data?.kpis || {}
 
   return (
     <>
-      <div className="sorel-admin-card" style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
-        <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} style={{ width: 'auto' }} />
-        <input type="date" value={to} onChange={(e) => setTo(e.target.value)} style={{ width: 'auto' }} />
-        <button className="sorel-admin-btn secondary" onClick={reload}>Refresh</button>
+      <div className="sorel-admin-card">
+        <div className="sorel-admin-form-grid">
+          <label>
+            Time Period
+            <select value={range} onChange={(e) => setRange(e.target.value)}>
+              <option value="">All Time</option>
+              <option value="today">Today</option>
+              <option value="week">This Week</option>
+              <option value="month">This Month</option>
+              <option value="custom">Custom Range</option>
+            </select>
+          </label>
+          {range === 'custom' && (
+            <>
+              <label>
+                From
+                <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+              </label>
+              <label>
+                To
+                <input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+              </label>
+            </>
+          )}
+          <label>
+            District
+            <select value={districtId} onChange={(e) => setDistrictId(e.target.value)}>
+              <option value="">All Districts</option>
+              {(meta?.districts || []).map((d) => (
+                <option key={d.id} value={d.id}>{d.name}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Status
+            <select value={status} onChange={(e) => setStatus(e.target.value)}>
+              <option value="">All Statuses</option>
+              {ORDER_STATUSES.map((s) => (
+                <option key={s} value={s}>{ORDER_STATUS_META[s]?.label || s}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Brand
+            <select value={brandId} onChange={(e) => setBrandId(e.target.value)}>
+              <option value="">All Brands</option>
+              {(meta?.brands || []).map((b) => (
+                <option key={b.id} value={b.id}>{b.name}</option>
+              ))}
+            </select>
+          </label>
+          <button className="sorel-admin-btn secondary" type="button" onClick={reload}>
+            Refresh
+          </button>
+        </div>
       </div>
-      {loading && <p>Loading live dashboard metrics...</p>}
+
+      {loading && <p>Loading live dashboard statistics...</p>}
       {error && <div className="sorel-admin-error">{error}</div>}
       {data && (
         <>
           <div className="sorel-admin-grid">
             {[
               ['Total Bookings', kpis.totalBookings ?? 0],
-              ['New Requests', kpis.newRequests ?? 0],
-              ['Confirmed Orders', kpis.confirmedOrders ?? 0],
-              ['Pickups Scheduled', kpis.pickupsScheduled ?? 0],
-              ['Pending Inspections', kpis.pendingInspections ?? 0],
-              ['Offers Awaiting Response', kpis.offersAwaitingResponse ?? 0],
-              ['Payments Pending', kpis.paymentsPending ?? 0],
-              ['Completed Orders', kpis.completedOrders ?? 0],
-              ['Cancelled / Rejected', kpis.cancelledOrders ?? 0],
-              ['Purchase Expenditure', formatINR(kpis.purchaseExpenditure || 0)],
-              ['Operational Expenses', formatINR(kpis.operationalExpenses || 0)],
-              ['Active Inventory', kpis.inventoryCount ?? 0],
+              ['New Bookings', kpis.newBookings ?? 0],
+              ['Pending Visits', kpis.pendingVisits ?? 0],
+              ['Visited Bookings', kpis.visitedBookings ?? 0],
+              ['Inspection Completed', kpis.inspectionCompleted ?? 0],
+              ['Offers Sent', kpis.offersSent ?? 0],
+              ['Accepted Offers', kpis.acceptedOffers ?? 0],
+              ['Rejected Offers', kpis.rejectedOffers ?? 0],
+              ['Payment Pending', kpis.paymentPending ?? 0],
+              ['Payment Completed', kpis.paymentCompleted ?? 0],
+              ['Completed Purchases', kpis.completedPurchases ?? 0],
+              ['Total Paid (INR)', formatINR(kpis.totalPaidAmount || 0)],
             ].map(([label, val]) => (
               <div className="sorel-admin-card" key={label}>
                 <small>{label}</small>
@@ -78,23 +156,29 @@ export function AdminDashboardView() {
               </div>
             ))}
           </div>
+
           <div className="sorel-admin-card">
-            <h3 style={{ marginBottom: '0.75rem' }}>District-wise Performance</h3>
-            {(data.districtPerformance || []).length === 0 ? (
-              <p>No district bookings recorded yet.</p>
+            <h3 style={{ marginBottom: '0.75rem' }}>District-wise Bookings</h3>
+            {(data.districtBreakdown || []).length === 0 ? (
+              <p>No bookings recorded for the selected filters.</p>
             ) : (
               <div className="sorel-admin-table-wrap">
                 <table className="sorel-admin-table">
                   <thead>
-                    <tr><th>District</th><th>Bookings</th><th>Completed</th><th>Expenditure</th></tr>
+                    <tr>
+                      <th>District</th>
+                      <th>Total Bookings</th>
+                      <th>Completed Purchases</th>
+                      <th>Total Spent</th>
+                    </tr>
                   </thead>
                   <tbody>
-                    {data.districtPerformance.map((d) => (
+                    {data.districtBreakdown.map((d) => (
                       <tr key={d.district}>
                         <td><strong>{d.district}</strong></td>
-                        <td>{d.bookings}</td>
+                        <td>{d.total}</td>
                         <td>{d.completed}</td>
-                        <td>{formatINR(d.expenditure)}</td>
+                        <td>{formatINR(d.totalSpent)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -109,46 +193,166 @@ export function AdminDashboardView() {
 }
 
 export function AdminOrdersView() {
+  const [page, setPage] = useState(1)
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('')
-  const qs = new URLSearchParams()
+  const [districtId, setDistrictId] = useState('')
+  const [brandId, setBrandId] = useState('')
+  const [range, setRange] = useState('')
+  const [exportErr, setExportErr] = useState('')
+
+  const { data: meta } = useAdminQuery('/api/admin/meta')
+
+  const qs = new URLSearchParams({ page: String(page), limit: '20' })
   if (search.trim()) qs.set('search', search.trim())
   if (status) qs.set('status', status)
+  if (districtId) qs.set('districtId', districtId)
+  if (brandId) qs.set('brandId', brandId)
+  if (range) qs.set('range', range)
+
   const { data, loading, error } = useAdminQuery(`/api/admin/orders?${qs}`)
   const items = data?.items || []
+  const pagination = data?.pagination || { page: 1, totalPages: 1, total: 0 }
+
+  async function handleExportCsv() {
+    setExportErr('')
+    try {
+      const token = await getAccessToken()
+      const exportQs = new URLSearchParams()
+      if (status) exportQs.set('status', status)
+      if (districtId) exportQs.set('districtId', districtId)
+      const res = await fetch(`/api/admin/export?${exportQs}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      })
+      if (!res.ok) throw new Error('Export failed.')
+      const blob = await res.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = 'sorel-bookings.csv'
+      a.click()
+      URL.revokeObjectURL(url)
+    } catch (err) {
+      setExportErr(err.message)
+    }
+  }
 
   return (
     <>
-      <div className="sorel-admin-card sorel-admin-form-grid">
-        <input placeholder="Search order ref, customer, phone..." value={search} onChange={(e) => setSearch(e.target.value)} />
-        <select value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="">All Statuses</option>
-          {ORDER_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
-        </select>
+      <div className="sorel-admin-card">
+        <div className="sorel-admin-form-grid">
+          <input
+            placeholder="Search ID, name, mobile, or model..."
+            value={search}
+            onChange={(e) => { setSearch(e.target.value); setPage(1) }}
+          />
+          <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1) }}>
+            <option value="">All Statuses</option>
+            {ORDER_STATUSES.map((s) => (
+              <option key={s} value={s}>{ORDER_STATUS_META[s]?.label || s}</option>
+            ))}
+          </select>
+          <select value={districtId} onChange={(e) => { setDistrictId(e.target.value); setPage(1) }}>
+            <option value="">All Districts</option>
+            {(meta?.districts || []).map((d) => (
+              <option key={d.id} value={d.id}>{d.name}</option>
+            ))}
+          </select>
+          <select value={brandId} onChange={(e) => { setBrandId(e.target.value); setPage(1) }}>
+            <option value="">All Brands</option>
+            {(meta?.brands || []).map((b) => (
+              <option key={b.id} value={b.id}>{b.name}</option>
+            ))}
+          </select>
+          <select value={range} onChange={(e) => { setRange(e.target.value); setPage(1) }}>
+            <option value="">All Dates</option>
+            <option value="today">Today</option>
+            <option value="week">This Week</option>
+            <option value="month">This Month</option>
+          </select>
+          <button type="button" className="sorel-admin-btn secondary" onClick={handleExportCsv}>
+            <Download size={14} /> Export CSV
+          </button>
+        </div>
+        {exportErr && <div className="sorel-admin-error" style={{ marginTop: '0.75rem' }}>{exportErr}</div>}
       </div>
-      {loading && <p>Loading orders...</p>}
+
+      {loading && <p>Loading bookings...</p>}
       {error && <div className="sorel-admin-error">{error}</div>}
       {!loading && !error && (
         <div className="sorel-admin-card sorel-admin-table-wrap">
           <table className="sorel-admin-table">
             <thead>
-              <tr><th>Ref</th><th>Customer</th><th>Device</th><th>District / City</th><th>Amount</th><th>Status</th><th>Action</th></tr>
+              <tr>
+                <th>Booking Ref</th>
+                <th>Customer</th>
+                <th>Device</th>
+                <th>Estimated Price</th>
+                <th>Actual Offer</th>
+                <th>Location</th>
+                <th>Booking Date</th>
+                <th>Status</th>
+                <th></th>
+              </tr>
             </thead>
             <tbody>
               {items.map((o) => (
                 <tr key={o.id}>
                   <td><strong>{o.order_reference}</strong></td>
-                  <td>{o.customer_name}<br /><small>{o.customer_phone}</small></td>
-                  <td>{o.device_models?.brands?.name} {o.device_models?.name}<br /><small>{o.device_variants?.label}</small></td>
-                  <td>{o.districts?.name} · {o.cities?.name}</td>
-                  <td>{formatINR(o.final_offer_price || o.estimated_price)}</td>
-                  <td><span className="sorel-admin-badge">{o.status}</span></td>
-                  <td><Link className="sorel-admin-btn secondary" to={`/admin/orders/${o.id}`}>Open</Link></td>
+                  <td>
+                    {o.customer_name}
+                    <br /><small>{o.customer_phone}</small>
+                  </td>
+                  <td>
+                    {o.brand_name_snapshot || o.device_models?.brands?.name}{' '}
+                    {o.model_name_snapshot || o.device_models?.name}
+                    <br /><small>{o.variant_label_snapshot || o.device_variants?.label}</small>
+                  </td>
+                  <td>{formatINR(o.estimated_price)}</td>
+                  <td>
+                    <strong>
+                      {o.actual_purchase_price ? formatINR(o.actual_purchase_price) : '—'}
+                    </strong>
+                  </td>
+                  <td>
+                    {o.city_name_snapshot || '—'}, {o.district_name_snapshot || '—'}
+                  </td>
+                  <td><small>{new Date(o.created_at).toLocaleDateString('en-IN')}</small></td>
+                  <td><StatusPill status={o.status} /></td>
+                  <td>
+                    <Link className="sorel-admin-btn secondary" to={`/admin/orders/${o.id}`}>
+                      View
+                    </Link>
+                  </td>
                 </tr>
               ))}
-              {items.length === 0 && <tr><td colSpan={7}>No orders found.</td></tr>}
+              {items.length === 0 && (
+                <tr><td colSpan={9}>No bookings found matching your filters.</td></tr>
+              )}
             </tbody>
           </table>
+
+          <div className="sorel-admin-pagination">
+            <small>Showing page {pagination.page} of {pagination.totalPages} ({pagination.total} total bookings)</small>
+            <div style={{ display: 'flex', gap: '0.5rem' }}>
+              <button
+                type="button"
+                className="sorel-admin-btn secondary"
+                disabled={pagination.page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+              >
+                <ChevronLeft size={14} /> Prev
+              </button>
+              <button
+                type="button"
+                className="sorel-admin-btn secondary"
+                disabled={pagination.page >= pagination.totalPages}
+                onClick={() => setPage((p) => p + 1)}
+              >
+                Next <ChevronRight size={14} />
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </>
@@ -157,292 +361,383 @@ export function AdminOrdersView() {
 
 export function AdminOrderDetailView() {
   const { id } = useParams()
-  const { data: order, loading, error, reload } = useAdminQuery(`/api/orders/${id}`)
-  const [nextStatus, setNextStatus] = useState('')
-  const [reason, setReason] = useState('')
-  const [msg, setMsg] = useState('')
+  const { data: order, loading, error, reload } = useAdminQuery(`/api/admin/orders/${id}`)
 
-  async function submitTransition(e) {
-    e.preventDefault()
-    setMsg('')
-    try {
-      await apiRequest(`/api/admin/orders/${id}`, { method: 'PATCH', body: { status: nextStatus, reason } })
-      setNextStatus('')
-      setReason('')
-      setMsg('Status updated and recorded in audit log.')
-      reload()
-    } catch (err) {
-      setMsg(err.message)
-    }
-  }
-
-  if (loading) return <p>Loading order details...</p>
+  if (loading) return <p>Loading booking details...</p>
   if (error) return <div className="sorel-admin-error">{error}</div>
+  if (!order) return <div className="sorel-admin-error">Booking not found.</div>
 
-  const allowed = ALLOWED_TRANSITIONS[order.status] || []
   return (
-    <>
-      <div className="sorel-admin-card">
-        <h2>{order.order_reference} · <span className="sorel-admin-badge">{order.status}</span></h2>
-        <p>{order.customer_name} ({order.customer_phone}) · {order.cities?.name}, {order.districts?.name}</p>
-        <p>Device: <strong>{order.device_models?.brands?.name} {order.device_models?.name} ({order.device_variants?.label})</strong></p>
-        <p>Estimate: <strong>{formatINR(order.estimated_price)}</strong> · Final Offer: <strong>{order.final_offer_price ? formatINR(order.final_offer_price) : 'Pending'}</strong> · IMEI: {order.imei_masked}</p>
-      </div>
-      <div className="sorel-admin-card">
-        <h3>Server-Validated Status Transition</h3>
-        <form onSubmit={submitTransition} className="sorel-admin-form-grid" style={{ marginTop: '0.75rem' }}>
-          <select required value={nextStatus} onChange={(e) => setNextStatus(e.target.value)}>
-            <option value="">Select next allowed status...</option>
-            {allowed.map((s) => <option key={s} value={s}>{s}</option>)}
-          </select>
-          <input placeholder="Reason / notes" value={reason} onChange={(e) => setReason(e.target.value)} />
-          <button className="sorel-admin-btn" type="submit" disabled={!nextStatus}>Apply Status</button>
-        </form>
-        {msg && <p style={{ marginTop: '0.5rem' }}>{msg}</p>}
-      </div>
-    </>
+    <AdminOrderDetailContent
+      key={`${order.id}-${order.updated_at || ''}-${order.inspections?.updated_at || ''}`}
+      id={id}
+      order={order}
+      reload={reload}
+    />
   )
 }
 
-export function AdminInspectionsView() {
-  const { data, loading, error, reload } = useAdminQuery('/api/admin/inspections')
-  const [form, setForm] = useState({ orderId: '', imei: '', displayCondition: 'Flawless', bodyCondition: 'Like New', batteryHealthPct: 90, imeiVerified: true, waterDamageDetected: false })
-  const [msg, setMsg] = useState('')
+function AdminOrderDetailContent({ id, order, reload }) {
+  const [nextStatus, setNextStatus] = useState('')
+  const [statusReason, setStatusReason] = useState('')
+  const [statusMsg, setStatusMsg] = useState('')
 
-  async function submitInspection(e) {
+  const [inspection, setInspection] = useState(() => ({
+    displayCondition: order.inspections?.display_condition || '',
+    bodyCondition: order.inspections?.body_condition || '',
+    batteryHealthPct: order.inspections?.battery_health_pct ?? 85,
+    repairHistoryNotes: order.inspections?.repair_history_notes || '',
+    waterDamageDetected: Boolean(order.inspections?.water_damage_detected),
+    imei: '',
+    imeiVerified: Boolean(order.inspections?.imei_verified),
+    internalRemarks: order.inspections?.internal_remarks || '',
+  }))
+  const [inspMsg, setInspMsg] = useState('')
+
+  const [offerPrice, setOfferPrice] = useState(() =>
+    order.actual_purchase_price ? String(order.actual_purchase_price) : ''
+  )
+  const [offerNotes, setOfferNotes] = useState('')
+  const [offerMsg, setOfferMsg] = useState('')
+
+  const [payment, setPayment] = useState(() => ({
+    amount: order.actual_purchase_price ? String(order.actual_purchase_price) : '',
+    method: 'UPI',
+    beneficiaryName: order.customer_name || '',
+    beneficiaryMaskedAccount: '',
+    transactionReference: '',
+    paymentDate: new Date().toISOString().slice(0, 10),
+    status: 'PAID',
+    remarks: '',
+    completePurchase: true,
+  }))
+  const [payMsg, setPayMsg] = useState('')
+
+  async function handleStatusUpdate(e) {
     e.preventDefault()
-    setMsg('')
+    setStatusMsg('')
     try {
-      const res = await apiRequest('/api/admin/inspections', {
+      await apiRequest(`/api/admin/orders/${id}/status`, {
+        method: 'PATCH',
+        body: { status: nextStatus, reason: statusReason },
+      })
+      setNextStatus('')
+      setStatusReason('')
+      setStatusMsg('Status updated and logged.')
+      reload()
+    } catch (err) {
+      setStatusMsg(`Error: ${err.message}`)
+    }
+  }
+
+  async function handleSaveInspection(e) {
+    e.preventDefault()
+    setInspMsg('')
+    try {
+      await apiRequest(`/api/admin/orders/${id}/inspection`, {
         method: 'POST',
-        body: { ...form, batteryHealthPct: Number(form.batteryHealthPct), answers: { display_condition: 'flawless', body_condition: 'flawless' } },
+        body: { ...inspection, batteryHealthPct: Number(inspection.batteryHealthPct) },
       })
-      setMsg(`Final Offer Generated: ${formatINR(res.finalQuotation.final_amount)}`)
+      setInspMsg('Physical inspection saved.')
       reload()
     } catch (err) {
-      setMsg(err.message)
+      setInspMsg(`Error: ${err.message}`)
     }
   }
 
-  return (
-    <>
-      <div className="sorel-admin-card">
-        <h3>Submit Physical Inspection &amp; Generate Final Offer</h3>
-        <form onSubmit={submitInspection} className="sorel-admin-form-grid" style={{ marginTop: '0.75rem' }}>
-          <input required placeholder="Order UUID" value={form.orderId} onChange={(e) => setForm({ ...form, orderId: e.target.value })} />
-          <input required maxLength={15} placeholder="15-digit IMEI" value={form.imei} onChange={(e) => setForm({ ...form, imei: e.target.value.replace(/\D/g, '') })} />
-          <input required placeholder="Display Condition" value={form.displayCondition} onChange={(e) => setForm({ ...form, displayCondition: e.target.value })} />
-          <input required placeholder="Body Condition" value={form.bodyCondition} onChange={(e) => setForm({ ...form, bodyCondition: e.target.value })} />
-          <input type="number" min={0} max={100} placeholder="Battery %" value={form.batteryHealthPct} onChange={(e) => setForm({ ...form, batteryHealthPct: e.target.value })} />
-          <button className="sorel-admin-btn" type="submit">Submit &amp; Generate Offer</button>
-        </form>
-        {msg && <p style={{ marginTop: '0.5rem' }}>{msg}</p>}
-      </div>
-      {loading && <p>Loading inspections...</p>}
-      {error && <div className="sorel-admin-error">{error}</div>}
-      {data && (
-        <div className="sorel-admin-card sorel-admin-table-wrap">
-          <table className="sorel-admin-table">
-            <thead><tr><th>Order</th><th>Device</th><th>IMEI</th><th>Battery</th><th>Final Offer</th><th>Status</th></tr></thead>
-            <tbody>
-              {data.map((i) => (
-                <tr key={i.id}>
-                  <td>{i.orders?.order_reference}</td>
-                  <td>{i.orders?.device_models?.brands?.name} {i.orders?.device_models?.name}</td>
-                  <td>{i.imei_masked}</td>
-                  <td>{i.battery_health_pct}%</td>
-                  <td>{i.orders?.final_offer_price ? formatINR(i.orders.final_offer_price) : '—'}</td>
-                  <td><span className="sorel-admin-badge">{i.status}</span></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </>
-  )
-}
-
-export function AdminPickupsView() {
-  const { data, loading, error, reload } = useAdminQuery('/api/admin/pickups')
-  const [form, setForm] = useState({ orderId: '', agentId: '', scheduledDate: '', slotLabel: '10:00 AM - 01:00 PM' })
-  const [msg, setMsg] = useState('')
-
-  async function assign(e) {
+  async function handleSendOffer(e) {
     e.preventDefault()
-    setMsg('')
+    setOfferMsg('')
     try {
-      await apiRequest('/api/admin/pickups', { method: 'POST', body: form })
-      setMsg('Pickup agent assigned.')
-      reload()
-    } catch (err) {
-      setMsg(err.message)
-    }
-  }
-
-  async function updateStatus(id, status) {
-    await apiRequest('/api/admin/pickups', { method: 'PATCH', body: { id, status } })
-    reload()
-  }
-
-  return (
-    <>
-      <div className="sorel-admin-card">
-        <h3>Assign Pickup Agent</h3>
-        <form onSubmit={assign} className="sorel-admin-form-grid" style={{ marginTop: '0.75rem' }}>
-          <input required placeholder="Order UUID" value={form.orderId} onChange={(e) => setForm({ ...form, orderId: e.target.value })} />
-          <input required placeholder="Agent Profile UUID" value={form.agentId} onChange={(e) => setForm({ ...form, agentId: e.target.value })} />
-          <input required type="date" value={form.scheduledDate} onChange={(e) => setForm({ ...form, scheduledDate: e.target.value })} />
-          <input required placeholder="Slot" value={form.slotLabel} onChange={(e) => setForm({ ...form, slotLabel: e.target.value })} />
-          <button className="sorel-admin-btn" type="submit">Assign</button>
-        </form>
-        {msg && <p style={{ marginTop: '0.5rem' }}>{msg}</p>}
-      </div>
-      {loading && <p>Loading pickups...</p>}
-      {error && <div className="sorel-admin-error">{error}</div>}
-      {data && (
-        <div className="sorel-admin-card sorel-admin-table-wrap">
-          <table className="sorel-admin-table">
-            <thead><tr><th>Order</th><th>Agent</th><th>Schedule</th><th>Status</th><th>Actions</th></tr></thead>
-            <tbody>
-              {data.map((p) => (
-                <tr key={p.id}>
-                  <td>{p.orders?.order_reference}</td>
-                  <td>{p.agent?.full_name}</td>
-                  <td>{p.scheduled_date} · {p.slot_label}</td>
-                  <td><span className="sorel-admin-badge">{p.status}</span></td>
-                  <td style={{ display: 'flex', gap: '0.4rem' }}>
-                    <button className="sorel-admin-btn secondary" onClick={() => updateStatus(p.id, 'PICKED_UP')}>Picked Up</button>
-                    <button className="sorel-admin-btn danger" onClick={() => updateStatus(p.id, 'FAILED')}>Failed</button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </>
-  )
-}
-
-export function AdminPaymentsView() {
-  const { data, loading, error, reload } = useAdminQuery('/api/admin/payments')
-  const [form, setForm] = useState({ orderId: '', method: 'UPI', beneficiaryName: '', beneficiaryMaskedAccount: '' })
-  const [msg, setMsg] = useState('')
-
-  async function initiate(e) {
-    e.preventDefault()
-    setMsg('')
-    try {
-      await apiRequest('/api/admin/payments', {
+      const res = await apiRequest(`/api/admin/orders/${id}/offer`, {
         method: 'POST',
-        body: { ...form, idempotencyKey: `payout-${form.orderId}-${Date.now()}` },
+        body: { offeredPrice: Number(offerPrice), notes: offerNotes },
       })
-      setMsg('Payout initiated (awaiting verified gateway webhook).')
+      setOfferMsg(`Final offer revision #${res.offer.revision_number} sent (${formatINR(res.offer.offered_price)}). Waiting for customer response.`)
+      setOfferNotes('')
       reload()
     } catch (err) {
-      setMsg(err.message)
+      setOfferMsg(`Error: ${err.message}`)
     }
   }
 
-  return (
-    <>
-      <div className="sorel-admin-card">
-        <h3>Initiate Verified Payout</h3>
-        <form onSubmit={initiate} className="sorel-admin-form-grid" style={{ marginTop: '0.75rem' }}>
-          <input required placeholder="Order UUID" value={form.orderId} onChange={(e) => setForm({ ...form, orderId: e.target.value })} />
-          <select value={form.method} onChange={(e) => setForm({ ...form, method: e.target.value })}>
-            <option value="UPI">UPI</option><option value="IMPS">IMPS</option><option value="NEFT">NEFT</option>
-          </select>
-          <input required placeholder="Beneficiary Name" value={form.beneficiaryName} onChange={(e) => setForm({ ...form, beneficiaryName: e.target.value })} />
-          <input required placeholder="Masked UPI / Account" value={form.beneficiaryMaskedAccount} onChange={(e) => setForm({ ...form, beneficiaryMaskedAccount: e.target.value })} />
-          <button className="sorel-admin-btn" type="submit">Initiate Payout</button>
-        </form>
-        {msg && <p style={{ marginTop: '0.5rem' }}>{msg}</p>}
-      </div>
-      {loading && <p>Loading payments...</p>}
-      {error && <div className="sorel-admin-error">{error}</div>}
-      {data && (
-        <div className="sorel-admin-card sorel-admin-table-wrap">
-          <table className="sorel-admin-table">
-            <thead><tr><th>Order</th><th>Beneficiary</th><th>Method</th><th>Amount</th><th>Status</th></tr></thead>
-            <tbody>
-              {data.map((p) => (
-                <tr key={p.id}>
-                  <td>{p.orders?.order_reference}</td>
-                  <td>{p.beneficiary_name} ({p.beneficiary_masked_account})</td>
-                  <td>{p.method}</td>
-                  <td>{formatINR(p.amount)}</td>
-                  <td><span className="sorel-admin-badge">{p.status}</span></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </>
-  )
-}
-
-export function AdminGenericResourceView({ endpoint, title, columns, createConfig }) {
-  const { data, loading, error, reload } = useAdminQuery(endpoint)
-  const [form, setForm] = useState(createConfig?.initial || {})
-  const [msg, setMsg] = useState('')
-
-  async function handleCreate(e) {
+  async function handleRecordPayment(e) {
     e.preventDefault()
-    setMsg('')
+    setPayMsg('')
     try {
-      await apiRequest(createConfig.postUrl || endpoint, {
-        method: createConfig.method || 'POST',
-        body: createConfig.buildBody ? createConfig.buildBody(form) : form,
+      await apiRequest(`/api/admin/orders/${id}/payment`, {
+        method: 'POST',
+        body: { ...payment, amount: Number(payment.amount) },
       })
-      setForm(createConfig.initial || {})
-      setMsg('Saved successfully.')
+      setPayMsg('Payment recorded successfully.')
       reload()
     } catch (err) {
-      setMsg(err.message)
+      setPayMsg(`Error: ${err.message}`)
     }
   }
 
-  const rows = Array.isArray(data) ? data : data?.items || data?.versions || data?.pincodes || data?.districts || data?.roles || data?.rows || []
+  const allowedNext = ALLOWED_TRANSITIONS[order.status] || []
+  const assessmentEntries = Object.entries(order.assessment_answers_snapshot || {})
+  const canRecordPayment = ['OFFER_ACCEPTED', 'PAYMENT_PENDING', 'PAYMENT_COMPLETED'].includes(order.status)
 
   return (
     <>
-      {createConfig && (
+      <div>
+        <Link to="/admin/orders" className="sorel-admin-btn secondary">
+          <ArrowLeft size={14} /> Back to All Bookings
+        </Link>
+      </div>
+
+      {/* Header + Price Distinction */}
+      <div className="sorel-admin-card" style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '1rem', alignItems: 'center' }}>
+        <div>
+          <small>Booking Reference</small>
+          <h2 style={{ color: '#073b31' }}>{order.order_reference}</h2>
+          <div style={{ marginTop: '0.35rem' }}><StatusPill status={order.status} /></div>
+        </div>
+        <div style={{ display: 'flex', gap: '1.5rem', flexWrap: 'wrap' }}>
+          <div>
+            <small>Customer Estimated Price</small>
+            <h3 style={{ color: '#526760' }}>{formatINR(order.estimated_price)}</h3>
+          </div>
+          <div>
+            <small>Actual Offered / Purchase Price</small>
+            <h3 style={{ color: '#00684f' }}>
+              {order.actual_purchase_price ? formatINR(order.actual_purchase_price) : 'Not offered yet'}
+            </h3>
+          </div>
+        </div>
+      </div>
+
+      {/* Customer & Device Info */}
+      <div className="sorel-admin-two-col">
         <div className="sorel-admin-card">
-          <h3>{createConfig.heading}</h3>
-          <form onSubmit={handleCreate} className="sorel-admin-form-grid" style={{ marginTop: '0.75rem' }}>
-            {createConfig.fields.map((f) => (
-              <input
-                key={f.key}
-                type={f.type || 'text'}
-                required={f.required}
-                placeholder={f.placeholder}
-                value={form[f.key] ?? ''}
-                onChange={(e) => setForm({ ...form, [f.key]: e.target.value })}
-              />
-            ))}
-            <button className="sorel-admin-btn" type="submit">{createConfig.cta || 'Save'}</button>
-          </form>
-          {msg && <p style={{ marginTop: '0.5rem' }}>{msg}</p>}
+          <h3>Customer Information</h3>
+          <dl className="sorel-admin-dl">
+            <dt>Name</dt><dd>{order.customer_name}</dd>
+            <dt>Mobile</dt><dd>{order.customer_phone}</dd>
+            <dt>Email</dt><dd>{order.customer_email || '—'}</dd>
+            <dt>Address</dt><dd>{order.address_snapshot?.line1} {order.address_snapshot?.line2} {order.address_snapshot?.landmark}</dd>
+            <dt>District / City</dt><dd>{order.district_name_snapshot || order.districts?.name} · {order.city_name_snapshot || order.cities?.name}</dd>
+            <dt>Pincode</dt><dd>{order.pincode_snapshot || order.pincodes?.code}</dd>
+            <dt>Pickup Slot</dt><dd>{order.pickup_date} · {order.pickup_slot_label}</dd>
+          </dl>
         </div>
-      )}
-      {loading && <p>Loading {title.toLowerCase()}...</p>}
+
+        <div className="sorel-admin-card">
+          <h3>Device Information</h3>
+          <dl className="sorel-admin-dl">
+            <dt>Brand</dt><dd>{order.brand_name_snapshot || order.device_models?.brands?.name}</dd>
+            <dt>Model</dt><dd>{order.model_name_snapshot || order.device_models?.name}</dd>
+            <dt>Variant</dt><dd>{order.variant_label_snapshot || order.device_variants?.label}</dd>
+            <dt>Estimated Price</dt><dd><strong>{formatINR(order.estimated_price)}</strong></dd>
+            <dt>Verified IMEI</dt><dd>{order.imei_masked}</dd>
+            <dt>Customer Response</dt><dd>{order.customer_offer_response || 'PENDING'}</dd>
+          </dl>
+          {assessmentEntries.length > 0 && (
+            <div style={{ marginTop: '0.75rem' }}>
+              <small><strong>Customer Assessment Answers</strong></small>
+              <ul className="sorel-admin-answers">
+                {assessmentEntries.map(([k, v]) => (
+                  <li key={k}><span>{k.replace(/_/g, ' ')}:</span> <strong>{String(v)}</strong></li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Status Update */}
+      <div className="sorel-admin-card">
+        <h3>Update Booking Status</h3>
+        {allowedNext.length === 0 ? (
+          <p>This booking is in a final status.</p>
+        ) : (
+          <form onSubmit={handleStatusUpdate} className="sorel-admin-form-grid" style={{ marginTop: '0.75rem' }}>
+            <select required value={nextStatus} onChange={(e) => setNextStatus(e.target.value)}>
+              <option value="">Select next allowed status...</option>
+              {allowedNext.map((s) => (
+                <option key={s} value={s}>{ORDER_STATUS_META[s]?.label || s}</option>
+              ))}
+            </select>
+            <input placeholder="Reason / remarks (required for cancel)" value={statusReason} onChange={(e) => setStatusReason(e.target.value)} />
+            <button type="submit" className="sorel-admin-btn" disabled={!nextStatus}>Update Status</button>
+          </form>
+        )}
+        {statusMsg && <p style={{ marginTop: '0.5rem', fontSize: '0.86rem' }}>{statusMsg}</p>}
+      </div>
+
+      {/* Admin Physical Inspection */}
+      <div className="sorel-admin-card">
+        <h3>Admin Physical Inspection</h3>
+        <form onSubmit={handleSaveInspection} className="sorel-admin-form-grid" style={{ marginTop: '0.75rem' }}>
+          <label>Display Condition<input required value={inspection.displayCondition} onChange={(e) => setInspection({ ...inspection, displayCondition: e.target.value })} placeholder="e.g. Minor scratches" /></label>
+          <label>Body Condition<input required value={inspection.bodyCondition} onChange={(e) => setInspection({ ...inspection, bodyCondition: e.target.value })} placeholder="e.g. Clean, 1 dent" /></label>
+          <label>Battery Health (%)<input type="number" min={0} max={100} value={inspection.batteryHealthPct} onChange={(e) => setInspection({ ...inspection, batteryHealthPct: e.target.value })} /></label>
+          <label>15-Digit IMEI (masked after save)<input maxLength={15} value={inspection.imei} onChange={(e) => setInspection({ ...inspection, imei: e.target.value.replace(/\D/g, '') })} placeholder="Optional to update" /></label>
+          <label>Repair History<input value={inspection.repairHistoryNotes} onChange={(e) => setInspection({ ...inspection, repairHistoryNotes: e.target.value })} placeholder="Screen/battery/board history" /></label>
+          <label>Internal Remarks<input value={inspection.internalRemarks} onChange={(e) => setInspection({ ...inspection, internalRemarks: e.target.value })} placeholder="Notes for records" /></label>
+          <label className="sorel-admin-check"><input type="checkbox" checked={inspection.imeiVerified} onChange={(e) => setInspection({ ...inspection, imeiVerified: e.target.checked })} /> IMEI Verified</label>
+          <label className="sorel-admin-check"><input type="checkbox" checked={inspection.waterDamageDetected} onChange={(e) => setInspection({ ...inspection, waterDamageDetected: e.target.checked })} /> Water Damage Detected</label>
+          <button type="submit" className="sorel-admin-btn">Save Physical Inspection</button>
+        </form>
+        {inspMsg && <p style={{ marginTop: '0.5rem', fontSize: '0.86rem' }}>{inspMsg}</p>}
+      </div>
+
+      {/* Purchase Decision & Final Offer */}
+      <div className="sorel-admin-card">
+        <h3>Admin Purchase Decision — Final Offer</h3>
+        <p style={{ fontSize: '0.85rem', marginTop: '0.25rem' }}>
+          Customer Estimated Price: <strong>{formatINR(order.estimated_price)}</strong>. Enter the actual agreed purchase price after inspection. Sending a new price creates a new revision and waits for customer acceptance.
+        </p>
+        <form onSubmit={handleSendOffer} className="sorel-admin-form-grid" style={{ marginTop: '0.75rem' }}>
+          <label>
+            ACTUAL PURCHASE PRICE (INR)
+            <input type="number" min={1} required value={offerPrice} onChange={(e) => setOfferPrice(e.target.value)} placeholder="e.g. 24500" />
+          </label>
+          <label>
+            Offer Notes (visible to customer)
+            <input value={offerNotes} onChange={(e) => setOfferNotes(e.target.value)} placeholder="Reason for price adjustment" />
+          </label>
+          <button type="submit" className="sorel-admin-btn">Send Final Offer to Customer</button>
+        </form>
+        {offerMsg && <p style={{ marginTop: '0.5rem', fontSize: '0.86rem' }}>{offerMsg}</p>}
+
+        {(order.offers || []).length > 0 && (
+          <div className="sorel-admin-table-wrap" style={{ marginTop: '1rem' }}>
+            <table className="sorel-admin-table">
+              <thead>
+                <tr><th>Revision</th><th>Estimated Snapshot</th><th>Offered Price</th><th>Status</th><th>Notes</th><th>Created</th></tr>
+              </thead>
+              <tbody>
+                {order.offers.map((off) => (
+                  <tr key={off.id}>
+                    <td>#{off.revision_number}</td>
+                    <td>{formatINR(off.estimated_price_snapshot)}</td>
+                    <td><strong>{formatINR(off.offered_price)}</strong></td>
+                    <td><span className="sorel-admin-badge">{off.status}</span></td>
+                    <td>{off.notes || off.response_reason || '—'}</td>
+                    <td><small>{new Date(off.created_at).toLocaleString('en-IN')}</small></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Payment Recording */}
+      <div className="sorel-admin-card">
+        <h3>Payment Recording</h3>
+        {!canRecordPayment ? (
+          <p style={{ fontSize: '0.86rem' }}>Payment can be recorded only after the customer accepts the final offer.</p>
+        ) : (
+          <form onSubmit={handleRecordPayment} className="sorel-admin-form-grid" style={{ marginTop: '0.75rem' }}>
+            <label>Amount (INR)<input type="number" required value={payment.amount} onChange={(e) => setPayment({ ...payment, amount: e.target.value })} /></label>
+            <label>Method
+              <select value={payment.method} onChange={(e) => setPayment({ ...payment, method: e.target.value })}>
+                <option value="UPI">UPI</option>
+                <option value="IMPS">IMPS</option>
+                <option value="NEFT">NEFT</option>
+                <option value="BANK_TRANSFER">Bank Transfer</option>
+                <option value="CASH">Cash</option>
+              </select>
+            </label>
+            <label>Transaction Reference<input required value={payment.transactionReference} onChange={(e) => setPayment({ ...payment, transactionReference: e.target.value })} placeholder="UTR / Ref No" /></label>
+            <label>Payment Date<input type="date" required value={payment.paymentDate} onChange={(e) => setPayment({ ...payment, paymentDate: e.target.value })} /></label>
+            <label>Payment Status
+              <select value={payment.status} onChange={(e) => setPayment({ ...payment, status: e.target.value })}>
+                <option value="PAID">Paid / Completed</option>
+                <option value="PENDING">Pending</option>
+              </select>
+            </label>
+            <label>Remarks<input value={payment.remarks} onChange={(e) => setPayment({ ...payment, remarks: e.target.value })} placeholder="Optional notes" /></label>
+            <label className="sorel-admin-check"><input type="checkbox" checked={payment.completePurchase} onChange={(e) => setPayment({ ...payment, completePurchase: e.target.checked })} /> Mark Purchase Completed &amp; Add to Inventory</label>
+            <button type="submit" className="sorel-admin-btn">Record Payment</button>
+          </form>
+        )}
+        {payMsg && <p style={{ marginTop: '0.5rem', fontSize: '0.86rem' }}>{payMsg}</p>}
+      </div>
+
+      {/* Immutable Status History */}
+      <div className="sorel-admin-card">
+        <h3>Order Status History</h3>
+        <div className="sorel-admin-table-wrap" style={{ marginTop: '0.5rem' }}>
+          <table className="sorel-admin-table">
+            <thead><tr><th>Time</th><th>Previous</th><th>New</th><th>By</th><th>Reason</th></tr></thead>
+            <tbody>
+              {(order.order_status_history || []).map((h) => (
+                <tr key={h.id}>
+                  <td><small>{new Date(h.created_at).toLocaleString('en-IN')}</small></td>
+                  <td>{h.from_status || '—'}</td>
+                  <td><StatusPill status={h.to_status} /></td>
+                  <td>{h.actor_role || '—'}</td>
+                  <td>{h.reason || '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </>
+  )
+}
+
+export function AdminInventoryView() {
+  const { data, loading, error } = useAdminQuery('/api/admin/inventory')
+  return (
+    <>
+      {loading && <p>Loading completed purchases...</p>}
       {error && <div className="sorel-admin-error">{error}</div>}
-      {!loading && !error && (
+      {data && (
         <div className="sorel-admin-card sorel-admin-table-wrap">
           <table className="sorel-admin-table">
             <thead>
-              <tr>{columns.map((c) => <th key={c.label}>{c.label}</th>)}</tr>
+              <tr><th>SKU</th><th>Booking Ref</th><th>Device</th><th>IMEI</th><th>Acquired Price</th><th>Status</th><th>Acquired On</th></tr>
             </thead>
             <tbody>
-              {rows.map((row, idx) => (
-                <tr key={row.id || row.key || idx}>
-                  {columns.map((c) => <td key={c.label}>{c.render(row)}</td>)}
+              {data.map((item) => (
+                <tr key={item.id}>
+                  <td><strong>{item.sku_code}</strong></td>
+                  <td>{item.orders?.order_reference}</td>
+                  <td>{item.orders?.brand_name_snapshot || item.device_models?.brands?.name} {item.orders?.model_name_snapshot || item.device_models?.name}</td>
+                  <td>{item.imei_masked}</td>
+                  <td><strong>{formatINR(item.acquired_price)}</strong></td>
+                  <td><span className="sorel-admin-badge">{item.status}</span></td>
+                  <td><small>{new Date(item.acquired_at).toLocaleDateString('en-IN')}</small></td>
                 </tr>
               ))}
-              {rows.length === 0 && <tr><td colSpan={columns.length}>No records found.</td></tr>}
+              {data.length === 0 && <tr><td colSpan={7}>No completed purchases in inventory yet.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
+  )
+}
+
+export function AdminAuditLogsView() {
+  const { data, loading, error } = useAdminQuery('/api/admin/audit-logs')
+  return (
+    <>
+      {loading && <p>Loading audit logs...</p>}
+      {error && <div className="sorel-admin-error">{error}</div>}
+      {data && (
+        <div className="sorel-admin-card sorel-admin-table-wrap">
+          <table className="sorel-admin-table">
+            <thead>
+              <tr><th>Timestamp (UTC)</th><th>Actor</th><th>Action</th><th>Entity</th></tr>
+            </thead>
+            <tbody>
+              {data.map((log) => (
+                <tr key={log.id}>
+                  <td><small>{new Date(log.created_at).toISOString()}</small></td>
+                  <td>{log.actor?.full_name || log.actor_role || 'System'}</td>
+                  <td><strong>{log.action}</strong></td>
+                  <td>{log.entity_type} · {log.entity_id || '—'}</td>
+                </tr>
+              ))}
+              {data.length === 0 && <tr><td colSpan={4}>No audit entries yet.</td></tr>}
             </tbody>
           </table>
         </div>

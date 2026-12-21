@@ -1,65 +1,70 @@
-const prefix = 'resale-demo-v1:'
-export function read(key, fallback = null, store = localStorage) {
-  const data = store.getItem(prefix + key)
-  if (data == null) return fallback
+/**
+ * Lightweight browser draft storage & status timeline helpers.
+ * All authoritative bookings, authentication, offers, and status updates live in
+ * Supabase PostgreSQL via src/services/api.js and src/services/auth.js.
+ */
+
+const prefix = 'resale-draft-v2:'
+
+export function read(key, fallback = null, store = sessionStorage) {
   try {
+    const data = store.getItem(prefix + key)
+    if (data == null) return fallback
     return JSON.parse(data)
   } catch {
     return fallback
   }
 }
-export function save(key, value, store = localStorage) {
-  store.setItem(prefix + key, JSON.stringify(value))
+
+export function save(key, value, store = sessionStorage) {
+  try {
+    store.setItem(prefix + key, JSON.stringify(value))
+  } catch {
+    // Storage quota or private browsing fallback
+  }
 }
+
 export const stages = [
   'Request submitted',
   'Booking confirmed',
-  'Pickup assigned',
+  'Pickup scheduled',
   'Device collected',
-  'Inspection',
-  'Final offer',
-  'Customer approval',
-  'Payment processing',
-  'Payment completed',
+  'Inspection completed',
+  'Final offer sent',
+  'Offer accepted',
+  'Payment pending',
+  'Purchase completed',
 ]
-const orderKey = (id) => 'order:' + String(id).trim().toUpperCase()
-export const getOrder = (id) => read(orderKey(id))
-export function createBooking(id, details) {
-  const existing = getOrder(id)
-  if (existing) return existing
-  const order = {
-    ...details,
-    id,
-    stage: 1,
-    createdAt: new Date().toISOString(),
-  }
-  save(orderKey(id), order)
-  return order
+
+export const STATUS_TO_STAGE = {
+  NEW_BOOKING: 0,
+  REQUESTED: 0,
+  VISIT_PENDING: 1,
+  CONFIRMED: 1,
+  VISIT_SCHEDULED: 2,
+  PICKUP_ASSIGNED: 2,
+  PICKUP_SCHEDULED: 2,
+  VISITED: 3,
+  PICKED_UP: 3,
+  INSPECTION_PENDING: 3,
+  INSPECTION_COMPLETED: 4,
+  OFFER_SENT: 5,
+  OFFER_PENDING: 5,
+  OFFER_ACCEPTED: 6,
+  PAYMENT_PENDING: 7,
+  PAYMENT_PROCESSING: 7,
+  PAYMENT_COMPLETED: 8,
+  PAID: 8,
+  PURCHASE_COMPLETED: 8,
+  COMPLETED: 8,
+  CANCELLED: -1,
+  OFFER_REJECTED: -2,
 }
-export function getOrders(mobile) {
-  return Object.keys(localStorage)
-    .filter((key) => key.startsWith(prefix + 'order:'))
-    .map((key) => read(key.slice(prefix.length)))
-    .filter((order) => order && (!mobile || order.contact.mobile === mobile))
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+
+export function statusToStage(status) {
+  return STATUS_TO_STAGE[status] ?? 0
 }
-export function updateOrder(id, stage) {
-  const order = getOrder(id)
-  if (order) save(orderKey(id), { ...order, stage })
-}
-export const session = () => read('account', null, sessionStorage)
-export function setSession(mobile) {
-  if (!mobile) {
-    Object.keys(sessionStorage)
-      .filter(
-        (key) =>
-          key.startsWith(prefix + 'access:') ||
-          key.startsWith(prefix + 'draft:'),
-      )
-      .forEach((key) => sessionStorage.removeItem(key))
-  }
-  save('account', mobile, sessionStorage)
-}
+
 export function localDay() {
   return new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Kolkata',

@@ -1,4 +1,4 @@
-﻿import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Camera,
   Volume2,
@@ -28,6 +28,13 @@ import {
   functions,
   accessories,
 } from "../../data/assessmentQuestions";
+import {
+  sendEmailOtp,
+  signInWithPassword,
+  signUpWithPassword,
+  verifyEmailOtp,
+} from "../../services/auth";
+
 const symbols = {
   front: Camera,
   rear: Camera,
@@ -47,6 +54,7 @@ const symbols = {
   mic: Mic,
   proximity: Scan,
 };
+
 function Illustration({ id, index = 0 }) {
   const Symbol = symbols[id];
   if (id === "charger")
@@ -125,6 +133,7 @@ function Illustration({ id, index = 0 }) {
     </div>
   );
 }
+
 function Cards({ items, answers, onChange }) {
   return (
     <div className="ev-cards">
@@ -143,6 +152,7 @@ function Cards({ items, answers, onChange }) {
     </div>
   );
 }
+
 const headings = {
   basic: [
     "Tell us more about your device?",
@@ -162,6 +172,7 @@ const headings = {
     "Please select accessories which are available",
   ],
 };
+
 export default function Assessment({ step, answers, onChange, onNext }) {
   const valid =
     step === "basic"
@@ -242,19 +253,71 @@ export default function Assessment({ step, answers, onChange, onNext }) {
     </>
   );
 }
-export function DemoLogin({ model, name, onClose, onLogin }) {
+
+/**
+ * Real Supabase Customer Authentication Modal (replaces legacy DemoLogin).
+ * Supports Email+Password Sign In, Account Creation, and Passwordless Email Code.
+ */
+export function CustomerAuthModal({ model, name, onClose, onLogin }) {
+  const [mode, setMode] = useState("signin"); // signin | signup | otp
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [fullName, setFullName] = useState("");
   const [mobile, setMobile] = useState("");
-  const [agreed, setAgreed] = useState(true);
+  const [otpCode, setOtpCode] = useState("");
+  const [otpSent, setOtpSent] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [info, setInfo] = useState("");
   const dialog = useRef(null);
+
   useEffect(() => {
     const previous = document.activeElement;
     const node = dialog.current;
-    node.showModal();
+    if (node && !node.open) node.showModal();
     return () => {
-      node.close();
+      if (node?.open) node.close();
       previous?.focus();
     };
   }, []);
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    setError("");
+    setInfo("");
+    setLoading(true);
+    try {
+      if (mode === "signin") {
+        await signInWithPassword({ email, password });
+        onLogin({ email });
+      } else if (mode === "signup") {
+        if (mobile && !/^[6-9]\d{9}$/.test(mobile)) {
+          throw new Error("Enter a valid 10-digit Indian mobile number.");
+        }
+        const res = await signUpWithPassword({ email, password, fullName, phone: mobile });
+        if (res.needsEmailVerification) {
+          setInfo("Verification link sent to your email. Please verify your email and sign in.");
+          setMode("signin");
+        } else {
+          onLogin({ email, name: fullName, mobile });
+        }
+      } else if (mode === "otp") {
+        if (!otpSent) {
+          await sendEmailOtp({ email, fullName });
+          setOtpSent(true);
+          setInfo("A 6-digit verification code has been emailed to you.");
+        } else {
+          await verifyEmailOtp({ email, token: otpCode });
+          onLogin({ email });
+        }
+      }
+    } catch (err) {
+      setError(err?.message || "Authentication failed. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
   return (
     <dialog
       ref={dialog}
@@ -262,69 +325,157 @@ export function DemoLogin({ model, name, onClose, onLogin }) {
       onCancel={onClose}
       aria-labelledby="ev-login-title"
     >
-      <button className="ev-close" onClick={onClose} aria-label="Close login">
+      <button
+        type="button"
+        className="ev-close"
+        onClick={onClose}
+        aria-label="Close login"
+      >
         <X />
       </button>
       <div className="ev-login-grid">
         <div className="ev-login-art">
-          <h2 id="ev-login-title">Login/Signup</h2>
+          <h2 id="ev-login-title">Sign in / Create Account</h2>
           <div>
             <KeyRound size={65} />
             <Users size={105} />
             <LockKeyhole size={80} />
           </div>
         </div>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (/^\d{10}$/.test(mobile) && agreed) onLogin(mobile);
-          }}
-        >
+        <form onSubmit={handleSubmit}>
           <div className="ev-login-device">
             <DeviceImage model={model} />
             <div>
               <h3>{name}</h3>
-              <p>Selling Price</p>
+              <p>Estimated Selling Price</p>
               <strong className="ev-price">₹ XX,XXX</strong>
             </div>
           </div>
           <p className="ev-unlock">
             <LockKeyhole size={16} />
-            Login to unlock the best price
+            Sign in to unlock your server-verified quote &amp; book pickup
           </p>
-          <label htmlFor="ev-mobile">Enter your phone number</label>
-          <div className="ev-mobile">
-            <span>+91</span>
+
+          <div style={{ display: "flex", gap: 6, marginBottom: 12 }}>
+            {[
+              ["signin", "Sign in"],
+              ["signup", "New account"],
+              ["otp", "Email code"],
+            ].map(([m, label]) => (
+              <button
+                key={m}
+                type="button"
+                className={mode === m ? "button" : "button secondary"}
+                style={{ padding: "6px 10px", fontSize: 13 }}
+                onClick={() => {
+                  setMode(m);
+                  setError("");
+                  setInfo("");
+                  setOtpSent(false);
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {mode === "signup" && (
+            <>
+              <label>
+                Full name
+                <input
+                  required
+                  minLength={2}
+                  maxLength={120}
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="Your full name"
+                />
+              </label>
+              <label>
+                Mobile number (10 digits)
+                <input
+                  required
+                  type="tel"
+                  inputMode="numeric"
+                  pattern="[6-9][0-9]{9}"
+                  maxLength={10}
+                  value={mobile}
+                  onChange={(e) => setMobile(e.target.value.replace(/\D/g, ""))}
+                  placeholder="9876543210"
+                />
+              </label>
+            </>
+          )}
+
+          <label>
+            Email address
             <input
               autoFocus
-              id="ev-mobile"
-              type="tel"
-              inputMode="numeric"
-              autoComplete="tel-national"
-              placeholder="Enter your Mobile"
-              maxLength={10}
-              value={mobile}
-              onChange={(e) =>
-                setMobile(e.target.value.replace(/\D/g, "").slice(0, 10))
-              }
+              required
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@example.com"
             />
-          </div>
-          <label className="ev-consent">
-            <input
-              type="checkbox"
-              checked={agreed}
-              onChange={(e) => setAgreed(e.target.checked)}
-            />
-            I agree to the Terms and Conditions &amp; Privacy Policy
           </label>
-          <button
-            className="ev-button"
-            disabled={!/^\d{10}$/.test(mobile) || !agreed}
-          >
-            CONTINUE
+
+          {mode !== "otp" && (
+            <label>
+              Password
+              <input
+                required
+                type="password"
+                minLength={8}
+                autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder={mode === "signup" ? "At least 8 characters" : "Your password"}
+              />
+            </label>
+          )}
+
+          {mode === "otp" && otpSent && (
+            <label>
+              Email verification code
+              <input
+                required
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                value={otpCode}
+                onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ""))}
+                placeholder="6-digit code from email"
+              />
+            </label>
+          )}
+
+          {info && (
+            <p className="notice" role="status" style={{ marginTop: 8 }}>
+              {info}
+            </p>
+          )}
+          {error && (
+            <p className="error" role="alert" style={{ marginTop: 8 }}>
+              {error}
+            </p>
+          )}
+
+          <button className="ev-button" disabled={loading} style={{ marginTop: 10 }}>
+            {loading
+              ? "Please wait..."
+              : mode === "signin"
+                ? "Sign in & view estimate"
+                : mode === "signup"
+                  ? "Create account & continue"
+                  : otpSent
+                    ? "Verify code & continue"
+                    : "Send verification code"}
           </button>
         </form>
       </div>
     </dialog>
   );
 }
+
+export { CustomerAuthModal as DemoLogin };

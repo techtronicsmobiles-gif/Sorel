@@ -16,8 +16,8 @@ import {
   Truck,
 } from 'lucide-react'
 import { BrandCard, ModelCard } from '../components/UI'
-import { getBrands, getPopularModels } from '../services/catalogue'
-import { serviceAreas } from '../data/serviceAreas'
+import { useCatalogue } from '../services/catalogue'
+import { useServiceAreas } from '../services/locations'
 import { brandName } from '../brand'
 
 const features = [
@@ -25,6 +25,7 @@ const features = [
   [Truck, 'Doorstep pickup', 'Choose a convenient slot'],
   [ShieldCheck, 'Verified handover', 'Review your final offer'],
 ]
+
 const steps = [
   [Smartphone, 'Select your phone', 'Choose the exact model and storage size.'],
   [
@@ -39,29 +40,46 @@ const steps = [
     'Approve the inspected value before payment.',
   ],
 ]
-const faq = [
-  [
-    'How is my phone valued?',
-    'Your model, storage and condition determine the estimate. You can review the base value and deductions before booking. All prices in this preview are illustrative.',
-  ],
-  [
-    'Which locations are supported?',
-    'Demo pickup slots are available for selected PIN codes in Tamil Nadu. Check your PIN on the support page.',
-  ],
-  [
-    'What should I do before pickup?',
-    'Back up your data, remove your SIM card and sign out of device accounts. Reset the phone before handing it over.',
-  ],
-  [
-    'Will this preview create a real booking?',
-    'This preview saves a demo booking in this browser. No pickup, OTP or payment is sent.',
-  ],
+
+const fallbackFaqs = [
+  {
+    question: 'Where does SOREĽ currently offer doorstep pickup?',
+    answer:
+      'SOREĽ currently operates doorstep pickup and physical inspection across Kanyakumari, Tirunelveli, Thoothukudi (Tuticorin), and Tenkasi districts in Tamil Nadu.',
+  },
+  {
+    question: 'Is the online estimate the final price?',
+    answer:
+      'The online estimate is calculated by our server using your selected model, variant, and declared condition. Our team physically inspects the device at pickup and sends a final offer that you are free to accept or reject.',
+  },
+  {
+    question: 'What should I do before pickup?',
+    answer:
+      'Back up your data, remove your SIM/SD card, sign out of iCloud or Google accounts, and keep a valid government ID ready for ownership verification.',
+  },
+  {
+    question: 'When and how do I get paid?',
+    answer:
+      'Once you accept the final purchase offer and verification is complete, payment is processed via UPI, IMPS, NEFT, bank transfer, or cash as agreed and recorded against your order.',
+  },
 ]
+
 export default function Home() {
   const { hash } = useLocation()
+  const { brands, models, faqs } = useCatalogue()
+  const { districts, serviceAreas } = useServiceAreas()
+
   useEffect(() => {
     if (hash) document.getElementById(hash.slice(1))?.scrollIntoView()
   }, [hash])
+
+  const popularModels = models.filter((m) => m.popular)
+  const activeLocations =
+    districts.length > 0
+      ? districts.map((d) => d.name)
+      : serviceAreas.map((a) => a.district || a.city)
+  const faqList = faqs.length > 0 ? faqs : fallbackFaqs
+
   return (
     <div className="wrap home">
       <section className="hero">
@@ -114,11 +132,9 @@ export default function Home() {
           </Link>
         </div>
         <div className="brand-grid home-brands">
-          {getBrands()
-            .slice(0, 6)
-            .map((brand) => (
-              <BrandCard key={brand.id} brand={brand} />
-            ))}
+          {brands.slice(0, 6).map((brand) => (
+            <BrandCard key={brand.id} brand={brand} />
+          ))}
         </div>
       </section>
       <section className="home-section" id="how-it-works">
@@ -152,11 +168,9 @@ export default function Home() {
           </Link>
         </div>
         <div className="model-grid">
-          {getPopularModels()
-            .slice(0, 4)
-            .map((model) => (
-              <ModelCard key={model.id} model={model} />
-            ))}
+          {popularModels.slice(0, 4).map((model) => (
+            <ModelCard key={model.id} model={model} />
+          ))}
         </div>
       </section>
       <section className="pickup-banner">
@@ -175,26 +189,26 @@ export default function Home() {
           </Link>
         </div>
         <ul>
-          {serviceAreas.map((a) => (
-            <li key={a.city}>
+          {activeLocations.map((loc) => (
+            <li key={loc}>
               <Check size={17} />
-              {a.city}
+              {loc}
             </li>
           ))}
         </ul>
       </section>
       <section className="home-section">
         <div className="section-title">
-          <h2>Seller perspectives</h2>
+          <h2>Why sellers choose {brandName}</h2>
         </div>
         <div className="quote">
           <CircleCheck />
           <div>
             <blockquote>
-              “I want to know what affects my estimate before I arrange a
-              pickup.”
+              “Every online estimate is followed by a transparent doorstep
+              inspection and a written final offer that you control.”
             </blockquote>
-            <p>Illustrative seller perspective · Demo</p>
+            <p>{brandName} Direct Buyback Guarantee · Tamil Nadu</p>
           </div>
         </div>
       </section>
@@ -204,13 +218,13 @@ export default function Home() {
           <h2>Frequently asked questions</h2>
         </div>
         <div>
-          {faq.map(([q, a]) => (
-            <details key={q}>
+          {faqList.map((item) => (
+            <details key={item.id || item.question}>
               <summary>
-                {q}
+                {item.question}
                 <ChevronDown size={17} />
               </summary>
-              <p>{a}</p>
+              <p>{item.answer}</p>
             </details>
           ))}
         </div>

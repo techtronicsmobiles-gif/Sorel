@@ -30,6 +30,23 @@ const supabase = createClient(supabaseUrl, secretKey, {
   auth: { persistSession: false, autoRefreshToken: false },
 })
 
+function formatDbError(context, error) {
+  if (!error) return `${context}: Unknown error`
+  if (error.code === '42501') {
+    return (
+      `${context}: Permission denied (PostgreSQL 42501).\n` +
+      `Apply supabase/migrations/0006_grants_for_data_api.sql in the Supabase SQL Editor to grant service_role privileges.`
+    )
+  }
+  if (error.code === 'PGRST205') {
+    return (
+      `${context}: Table not found in schema cache (PGRST205).\n` +
+      `Apply supabase/migrations/0001_initial_schema.sql through 0006_grants_for_data_api.sql first.`
+    )
+  }
+  return `${context}: ${error.message || error.code}`
+}
+
 function parseStorageGb(label) {
   if (!label) return 128
   if (label.includes('TB')) return Number.parseInt(label, 10) * 1024
@@ -48,6 +65,9 @@ function computeInitialBasePrice(brandSlug, modelSlug, storageGb) {
 }
 
 async function seedCatalogue() {
+  const modelsWithImages = models.filter((m) => Boolean(m.image_url)).length
+  console.log(`Loaded catalogue data: ${brands.length} brands, ${models.length} models (${modelsWithImages} with images), ${variants.length} variants.`)
+
   console.log('Seeding SOREĽ brands...')
   const brandIdMap = new Map()
 
@@ -68,7 +88,7 @@ async function seedCatalogue() {
       .select('id, slug')
       .single()
 
-    if (error) throw new Error(`Brand seed failed (${b.id}): ${error.message}`)
+    if (error) throw new Error(formatDbError(`Brand seed failed (${b.id})`, error))
     brandIdMap.set(data.slug, data.id)
   }
 
@@ -98,7 +118,7 @@ async function seedCatalogue() {
       .select('id, slug')
       .single()
 
-    if (error) throw new Error(`Model seed failed (${m.id}): ${error.message}`)
+    if (error) throw new Error(formatDbError(`Model seed failed (${m.id})`, error))
     modelIdMap.set(data.slug, { id: data.id, brandSlug: m.brandId })
   }
 
@@ -128,7 +148,7 @@ async function seedCatalogue() {
       { onConflict: 'sku' }
     )
 
-    if (error) throw new Error(`Variant seed failed (${v.id}): ${error.message}`)
+    if (error) throw new Error(formatDbError(`Variant seed failed (${v.id})`, error))
     variantCount++
   }
 

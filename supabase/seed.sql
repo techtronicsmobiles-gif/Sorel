@@ -183,12 +183,18 @@ JOIN (VALUES
 ) AS p(city_name, code, area) ON p.city_name = cr.city_name
 ON CONFLICT (code) DO NOTHING;
 
--- 5. Default Pickup Slots (Global defaults when city_id IS NULL)
-INSERT INTO pickup_slots (city_id, label, start_time, end_time, max_bookings, is_active) VALUES
-  (NULL, '10:00 AM - 01:00 PM', '10:00', '13:00', 12, TRUE),
-  (NULL, '01:00 PM - 04:00 PM', '13:00', '16:00', 12, TRUE),
-  (NULL, '04:00 PM - 07:00 PM', '16:00', '19:00', 12, TRUE)
-ON CONFLICT DO NOTHING;
+-- 5. Default Pickup Slots (Global defaults when city_id IS NULL, idempotent without duplicates)
+INSERT INTO pickup_slots (city_id, label, start_time, end_time, max_bookings, is_active)
+SELECT NULL, v.label, v.start_time::TIME, v.end_time::TIME, v.max_bookings, TRUE
+FROM (VALUES
+  ('10:00 AM - 01:00 PM', '10:00', '13:00', 12),
+  ('01:00 PM - 04:00 PM', '13:00', '16:00', 12),
+  ('04:00 PM - 07:00 PM', '16:00', '19:00', 12)
+) AS v(label, start_time, end_time, max_bookings)
+WHERE NOT EXISTS (
+  SELECT 1 FROM pickup_slots ps
+  WHERE ps.city_id IS NULL AND lower(ps.label) = lower(v.label)
+);
 
 -- 6. Initial Pricing Version v1
 INSERT INTO pricing_versions (version_number, name, notes, status, effective_from, activated_at)
@@ -268,13 +274,18 @@ JOIN (VALUES
 ) AS o(qcode, code, label, descr, dtype, dval, ord) ON o.qcode = q.code
 ON CONFLICT (question_id, code) DO NOTHING;
 
--- 8. FAQs & Public Settings
-INSERT INTO faqs (category, question, answer, display_order, is_active) VALUES
-  ('process', 'Where does SOREĽ currently offer doorstep pickup?', 'SOREĽ currently operates doorstep pickup and physical inspection across Kanyakumari, Tirunelveli, Thoothukudi (Tuticorin), and Tenkasi districts in Tamil Nadu.', 10, TRUE),
-  ('pricing', 'Is the online estimate the final price?', 'The online estimate is calculated by our server using your selected model, variant, and declared condition. Our inspector verifies the device physically at pickup and generates a final offer, which you are free to accept or reject with zero obligation.', 20, TRUE),
-  ('payment', 'When and how do I get paid?', 'Once you accept the final purchase offer and IMEI/ownership verification is complete, payment is processed directly to your verified UPI ID or bank account via IMPS/NEFT.', 30, TRUE),
-  ('security', 'What should I do before handing over my smartphone?', 'Back up your data, sign out of iCloud or Google accounts, remove your SIM/SD card, and keep a valid government ID ready for ownership verification.', 40, TRUE)
-ON CONFLICT DO NOTHING;
+-- 8. FAQs & Public Settings (idempotent without duplicates)
+INSERT INTO faqs (category, question, answer, display_order, is_active)
+SELECT v.category, v.question, v.answer, v.display_order, TRUE
+FROM (VALUES
+  ('process', 'Where does SOREĽ currently offer doorstep pickup?', 'SOREĽ currently operates doorstep pickup and physical inspection across Kanyakumari, Tirunelveli, Thoothukudi (Tuticorin), and Tenkasi districts in Tamil Nadu.', 10),
+  ('pricing', 'Is the online estimate the final price?', 'The online estimate is calculated by our server using your selected model, variant, and declared condition. Our inspector verifies the device physically at pickup and generates a final offer, which you are free to accept or reject with zero obligation.', 20),
+  ('payment', 'When and how do I get paid?', 'Once you accept the final purchase offer and IMEI/ownership verification is complete, payment is processed directly to your verified UPI ID or bank account via IMPS/NEFT.', 30),
+  ('security', 'What should I do before handing over my smartphone?', 'Back up your data, sign out of iCloud or Google accounts, remove your SIM/SD card, and keep a valid government ID ready for ownership verification.', 40)
+) AS v(category, question, answer, display_order)
+WHERE NOT EXISTS (
+  SELECT 1 FROM faqs f WHERE lower(f.question) = lower(v.question)
+);
 
 INSERT INTO admin_settings (key, value, description, is_public) VALUES
   ('brand_name', '"SOREĽ"'::jsonb, 'Official platform brand name', TRUE),

@@ -5,7 +5,7 @@ import Brand from './Brand'
 import { pageTitle } from '../pageTitle'
 import { Loading } from './UI'
 import { brandName, brandDescription } from '../brand'
-import { session } from '../services/demo'
+import { useAuth } from '../services/auth'
 
 const nav = [
   ['/', 'Home'],
@@ -14,20 +14,26 @@ const nav = [
   ['/track', 'Track order'],
   ['/contact', 'Contact'],
 ]
+
 export default function Layout() {
   const { pathname, hash } = useLocation()
   const [open, setOpen] = useState(false)
-  const signedIn = session()
+  const { user } = useAuth()
+  const signedIn = Boolean(user)
+
   useEffect(() => {
     const title = pageTitle(pathname)
     document.title = title + ' | ' + brandName
-    document.querySelector('[property="og:title"]').content = document.title
+    const ogTitle = document.querySelector('[property="og:title"]')
+    if (ogTitle) ogTitle.content = document.title
     const description =
       pathname === '/'
         ? brandDescription
         : title + ' with ' + brandName + ' smartphone resale in Tamil Nadu.'
-    document.querySelector('[name="description"]').content = description
-    document.querySelector('[property="og:description"]').content = description
+    const metaDesc = document.querySelector('[name="description"]')
+    if (metaDesc) metaDesc.content = description
+    const ogDesc = document.querySelector('[property="og:description"]')
+    if (ogDesc) ogDesc.content = description
     if (!hash) window.scrollTo(0, 0)
     else {
       const frame = requestAnimationFrame(() =>
@@ -36,7 +42,9 @@ export default function Layout() {
       return () => cancelAnimationFrame(frame)
     }
   }, [pathname, hash])
+
   const close = () => setOpen(false)
+
   return (
     <>
       <a className="skip" href="#main">
@@ -105,13 +113,13 @@ export default function Layout() {
             <Link to="/">
               <Brand />
             </Link>
-            <p>Smartphone resale in Tamil Nadu.</p>
+            <p>Smartphone buyback across Tamil Nadu.</p>
           </div>
           <nav aria-label="Footer">
             <Link to="/sell">Sell your phone</Link>
             <Link to="/track">Track order</Link>
             <Link to="/contact">Support</Link>
-            <Link to="/admin">Demo admin</Link>
+            <Link to="/admin">Admin</Link>
             <Link to="/image-credits">Image credits</Link>
           </nav>
         </div>

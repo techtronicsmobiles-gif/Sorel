@@ -31,3 +31,8 @@ Thumbs.db
 
 # Vercel
 .vercel
+
+# Local Backups (never commit database dumps or inspection evidence backups)
+backups/
+*.dump
+*.dump.gz

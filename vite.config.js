@@ -35,8 +35,20 @@ export default defineConfig(({ mode }) => {
   const { VITE_SITE_ORIGIN: origin } = loadEnv(mode, cwd())
   return {
     devtools: {
-      // Remove this `apply` property to enable devtools for build as well
       apply: 'serve',
+    },
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (id.includes('node_modules/framer-motion')) return 'vendor-motion'
+            if (id.includes('node_modules/@supabase')) return 'vendor-supabase'
+            if (id.includes('node_modules/lucide-react')) return 'vendor-icons'
+            if (id.includes('node_modules/react')) return 'vendor-react'
+            return undefined
+          },
+        },
+      },
     },
     plugins: [
       react(),

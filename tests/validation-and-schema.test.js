@@ -1,7 +1,11 @@
 import fs from 'fs'
 import path from 'path'
 import { describe, it, expect } from 'vitest'
-import { bookingRequestSchema, paymentInitiateSchema } from '@/lib/validation'
+import {
+  bookingRequestSchema,
+  offerCreateSchema,
+  paymentRecordSchema,
+} from '@/lib/validation'
 
 const REQUIRED_TABLES = [
   'profiles',
@@ -52,6 +56,10 @@ describe('SOREĽ Validation & Database Migration Integrity', () => {
     path.resolve(process.cwd(), 'supabase/migrations/0002_rls_and_rbac.sql'),
     'utf8'
   )
+  const simpleSql = fs.readFileSync(
+    path.resolve(process.cwd(), 'supabase/migrations/0005_simple_offers_and_lifecycle.sql'),
+    'utf8'
+  )
   const seedSql = fs.readFileSync(
     path.resolve(process.cwd(), 'supabase/seed.sql'),
     'utf8'
@@ -62,10 +70,13 @@ describe('SOREĽ Validation & Database Migration Integrity', () => {
       expect(schemaSql).toContain(`CREATE TABLE IF NOT EXISTS ${table}`)
       expect(rlsSql).toContain(`ALTER TABLE ${table} ENABLE ROW LEVEL SECURITY`)
     }
+    expect(simpleSql).toContain('CREATE TABLE IF NOT EXISTS offers')
+    expect(simpleSql).toContain('ALTER TABLE offers ENABLE ROW LEVEL SECURITY')
   })
 
   it('uses NUMERIC(12,2) for monetary columns and never FLOAT or DOUBLE PRECISION', () => {
     expect(schemaSql).toContain('NUMERIC(12,2)')
+    expect(simpleSql).toContain('NUMERIC(12,2)')
     expect(schemaSql).not.toMatch(/\bFLOAT\b|\bDOUBLE PRECISION\b/i)
   })
 
@@ -76,7 +87,7 @@ describe('SOREĽ Validation & Database Migration Integrity', () => {
     expect(seedSql).toContain('Tenkasi')
   })
 
-  it('validates booking and payment request schemas strictly', () => {
+  it('validates booking, offer revision, and manual payment schemas strictly', () => {
     const badBooking = bookingRequestSchema.safeParse({
       quotationId: 'not-a-uuid',
       customerName: 'A',
@@ -85,13 +96,29 @@ describe('SOREĽ Validation & Database Migration Integrity', () => {
     })
     expect(badBooking.success).toBe(false)
 
-    const validPayment = paymentInitiateSchema.safeParse({
-      orderId: '550e8400-e29b-41d4-a716-446655440000',
+    expect(offerCreateSchema.safeParse({ offeredPrice: -100 }).success).toBe(false)
+    expect(offerCreateSchema.safeParse({ offeredPrice: 24500, notes: 'Clean body' }).success).toBe(true)
+
+    const validPayment = paymentRecordSchema.safeParse({
+      amount: 24500,
       method: 'UPI',
-      beneficiaryName: 'Arun Kumar',
-      beneficiaryMaskedAccount: 'arun***@okaxis',
-      idempotencyKey: 'payout-unique-key-12345',
+      transactionReference: 'UTR1234567890',
+      paymentDate: '2026-12-19',
+      status: 'PAID',
+      completePurchase: true,
     })
     expect(validPayment.success).toBe(true)
+  })
+
+  it('includes migration 0008 transactional booking, rate-limit, and dashboard RPCs with RLS on rate_limits', () => {
+    const m8 = fs.readFileSync(
+      path.resolve(process.cwd(), 'supabase/migrations/0008_production_hardening_rpcs_and_rate_limits.sql'),
+      'utf8'
+    )
+    expect(m8).toContain('CREATE TABLE IF NOT EXISTS public.rate_limits')
+    expect(m8).toContain('ALTER TABLE public.rate_limits ENABLE ROW LEVEL SECURITY')
+    expect(m8).toContain('CREATE OR REPLACE FUNCTION public.check_rate_limit')
+    expect(m8).toContain('CREATE OR REPLACE FUNCTION public.create_booking_atomic')
+    expect(m8).toContain('CREATE OR REPLACE FUNCTION public.get_admin_dashboard_summary')
   })
 })
