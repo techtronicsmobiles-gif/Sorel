@@ -1,9 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import { fetchServiceableLocations, useServiceAreas } from '../../services/locations'
 import { localDay } from '../../services/demo'
+import TurnstileWidget from '../../components/TurnstileWidget'
+
+const TURNSTILE_ENABLED = Boolean((import.meta.env.VITE_TURNSTILE_SITE_KEY || '').trim())
 
 export default function BookingForm({ contact, setContact, submit, submitting = false }) {
   const [error, setError] = useState('')
+  const [turnstileToken, setTurnstileToken] = useState('')
+  const [turnstileReset, setTurnstileReset] = useState(0)
   const [slotState, setSlotState] = useState({ key: '', slots: null })
   const { loaded, districts, cities, pincodes, slots: defaultSlots } = useServiceAreas()
 
@@ -89,6 +94,10 @@ export default function BookingForm({ contact, setContact, submit, submitting = 
       setError(`The "${chosenSlot.label}" slot is full on ${contact.date}. Please select another slot or date.`)
       return
     }
+    if (TURNSTILE_ENABLED && !turnstileToken) {
+      setError('Please complete the security verification check before confirming your booking.')
+      return
+    }
 
     try {
       await submit({
@@ -102,8 +111,13 @@ export default function BookingForm({ contact, setContact, submit, submitting = 
         pin: matchingPin.code,
         pickupSlotId: chosenSlot.id,
         time: chosenSlot.label,
+        ...(turnstileToken ? { turnstileToken } : {}),
       })
     } catch (err) {
+      if (TURNSTILE_ENABLED) {
+        setTurnstileToken('')
+        setTurnstileReset((n) => n + 1)
+      }
       setError(err?.message || 'Unable to confirm booking right now. Please try again.')
     }
   }
@@ -298,6 +312,13 @@ export default function BookingForm({ contact, setContact, submit, submitting = 
           </select>
         </label>
       </div>
+      <TurnstileWidget
+        onToken={(tok) => {
+          setTurnstileToken(tok)
+          if (tok) setError('')
+        }}
+        resetSignal={turnstileReset}
+      />
       {error && (
         <p className="error" role="alert">
           {error}

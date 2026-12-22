@@ -608,8 +608,8 @@ function OrderDetailContent({ order, reload }) {
           </div>
           <p>Created {new Date(order.created_at).toLocaleString('en-IN')} · Updated {new Date(order.updated_at).toLocaleString('en-IN')}</p>
         </div>
-        <div style={{ display: 'flex', gap: 16 }}>
-          <div className="sa-kpi" style={{ padding: '10px 14px' }}>
+        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+          <div className="sa-kpi" style={{ padding: '10px 14px', flex: '1 1 130px' }}>
             <span className="sa-kpi-label">Initial Estimate</span>
             <span className="sa-kpi-value" style={{ fontSize: 18, color: '#556962' }}>{formatINR(order.estimated_price)}</span>
           </div>

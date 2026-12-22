@@ -55,6 +55,7 @@ export function DeviceImage({ model }) {
       width="180"
       height="160"
       loading="lazy"
+      decoding="async"
       src={model.image_url}
       alt={model.image_alt || model.name}
       onError={() => setFailed(model.image_url)}
@@ -71,7 +72,7 @@ export function BrandCard({ brand }) {
   return (
     <Link className="brand-card" to={'/sell/' + brand.id}>
       {brand.logo ? (
-        <img alt="" src={brand.logo} loading="lazy" width="85" height="40" />
+        <img alt={`${brand.name} logo`} src={brand.logo} loading="lazy" decoding="async" width="85" height="40" />
       ) : (
         <strong>{brand.name}</strong>
       )}

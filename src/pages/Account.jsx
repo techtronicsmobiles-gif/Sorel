@@ -730,8 +730,10 @@ function Dashboard({ auth, tab = '' }) {
                       ))}
                     </div>
                     {t.status !== 'CLOSED' && (
-                      <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+                      <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
                         <input
+                          style={{ flex: '1 1 200px' }}
+                          aria-label={`Reply to support ticket ${t.ticket_number}`}
                           value={replyDrafts[t.id] || ''}
                           onChange={(e) => setReplyDrafts((prev) => ({ ...prev, [t.id]: e.target.value }))}
                           placeholder="Write a reply..."

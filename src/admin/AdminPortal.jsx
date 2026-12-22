@@ -167,6 +167,27 @@ function AdminShell() {
   const [checked, setChecked] = useState(false)
 
   useEffect(() => {
+    // Ensure all /admin/* routes instruct search engines not to index
+    let robots = document.querySelector('meta[name="robots"]')
+    if (!robots) {
+      robots = document.createElement('meta')
+      robots.setAttribute('name', 'robots')
+      document.head.appendChild(robots)
+    }
+    robots.setAttribute('content', 'noindex, nofollow')
+    document.title = 'Admin Portal | SOREĽ'
+  }, [])
+
+  useEffect(() => {
+    if (!mobileOpen) return undefined
+    const onKey = (e) => {
+      if (e.key === 'Escape') setMobileOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [mobileOpen])
+
+  useEffect(() => {
     apiRequest('/api/auth/me')
       .then((res) => { setMe(res); setChecked(true) })
       .catch(() => { setMe(null); setChecked(true) })
@@ -197,6 +218,13 @@ function AdminShell() {
     <AdminAuthContext.Provider value={me}>
       <ToastProvider>
       <div className="sa-root">
+        {mobileOpen && (
+          <div
+            className="sa-sidebar-backdrop"
+            onClick={() => setMobileOpen(false)}
+            aria-hidden="true"
+          />
+        )}
         <aside className={`sa-sidebar ${collapsed ? 'collapsed' : ''} ${mobileOpen ? 'mobile-open' : ''}`}>
           <div className="sa-sidebar-header">
             <img src="/favicon.svg" alt="SOREĽ" />
@@ -230,10 +258,10 @@ function AdminShell() {
         <div className="sa-main">
           <header className="sa-topbar">
             <div className="sa-topbar-left">
-              <button type="button" className="sa-btn sa-btn-ghost sa-btn-sm sa-mobile-toggle" onClick={() => setMobileOpen(!mobileOpen)} aria-label="Toggle menu">
+              <button type="button" className="sa-btn sa-btn-ghost sa-btn-sm sa-mobile-toggle" onClick={() => setMobileOpen(!mobileOpen)} aria-label="Toggle menu" aria-expanded={mobileOpen}>
                 <Menu size={16} />
               </button>
-              <button type="button" className="sa-btn sa-btn-ghost sa-btn-sm" onClick={() => setCollapsed(!collapsed)} aria-label="Collapse sidebar">
+              <button type="button" className="sa-btn sa-btn-ghost sa-btn-sm sa-desktop-collapse" onClick={() => setCollapsed(!collapsed)} aria-label="Collapse sidebar">
                 {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
               </button>
               <div className="sa-breadcrumb">
@@ -253,18 +281,18 @@ function AdminShell() {
                   aria-label="Global search"
                 />
               </form>
-              <Link to="/admin/orders" className="sa-btn sa-btn-ghost sa-btn-sm" title="Booking Alerts">
+              <Link to="/admin/orders" className="sa-btn sa-btn-ghost sa-btn-sm" title="Booking Alerts" aria-label="Booking Alerts">
                 <Bell size={15} />
               </Link>
-              <Link to="/" className="sa-btn sa-btn-secondary sa-btn-sm" title="Customer Website">
-                <ExternalLink size={13} /> Storefront
+              <Link to="/" className="sa-btn sa-btn-secondary sa-btn-sm" title="Customer Website" aria-label="Customer Website">
+                <ExternalLink size={13} /> <span className="sa-storefront-label">Storefront</span>
               </Link>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, paddingLeft: 8, borderLeft: '1px solid #e2e8e5' }}>
-                <div style={{ fontSize: 12, lineHeight: 1.2, textAlign: 'right' }}>
+                <div className="sa-user-meta" style={{ fontSize: 12, lineHeight: 1.2, textAlign: 'right' }}>
                   <div style={{ fontWeight: 600, color: '#0f1f1a' }}>{me?.profile?.full_name || 'Admin'}</div>
-                  <div style={{ fontSize: 10.5, color: '#758a82' }}>{(me?.roles || ['super_admin'])[0]}</div>
+                  <div style={{ fontSize: 10.5, color: '#52665f' }}>{(me?.roles || ['super_admin'])[0]}</div>
                 </div>
-                <button type="button" className="sa-btn sa-btn-ghost sa-btn-sm" onClick={signOut} title="Sign Out">
+                <button type="button" className="sa-btn sa-btn-ghost sa-btn-sm" onClick={signOut} title="Sign Out" aria-label="Sign Out">
                   <LogOut size={15} />
                 </button>
               </div>
@@ -313,6 +341,18 @@ function AdminShell() {
 }
 
 export default function AdminPortal() {
+  useEffect(() => {
+    let robots = document.querySelector('meta[name="robots"]')
+    if (!robots) {
+      robots = document.createElement('meta')
+      robots.setAttribute('name', 'robots')
+      document.head.appendChild(robots)
+    }
+    robots.setAttribute('content', 'noindex, nofollow')
+    document.querySelector('link[rel="canonical"]')?.remove()
+    document.getElementById('sorel-jsonld')?.remove()
+  }, [])
+
   return (
     <Routes>
       <Route path="login" element={<AdminLogin />} />

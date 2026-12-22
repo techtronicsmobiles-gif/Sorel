@@ -171,15 +171,31 @@ const headings = {
     "Do you have the following?",
     "Please select accessories which are available",
   ],
+  extra: [
+    "Additional Device Questions",
+    "Answer these additional condition questions from SOREĽ",
+  ],
 };
 
-export default function Assessment({ step, answers, onChange, onNext }) {
+export default function Assessment({
+  step,
+  answers,
+  customQuestions = [],
+  onChange,
+  onNext,
+}) {
   const valid =
     step === "basic"
       ? basicQuestions.every((q) => q.choices.includes(answers[q.id]))
       : step === "screen"
         ? details.every((q) => q.choices.includes(answers[q.id]))
-        : true;
+        : step === "extra"
+          ? customQuestions.every(
+              (q) =>
+                q.is_required === false ||
+                (q.assessment_options || []).some((o) => o.code === answers[q.code]),
+            )
+          : true;
   return (
     <>
       <header className="ev-heading">
@@ -245,6 +261,29 @@ export default function Assessment({ step, answers, onChange, onNext }) {
       {step === "accessories" && (
         <Cards items={accessories} {...{ answers, onChange }} />
       )}
+      {step === "extra" &&
+        customQuestions.map((q) => (
+          <fieldset className="ev-question" key={q.id || q.code}>
+            <legend>{q.question_text}</legend>
+            {q.help_text && <p>{q.help_text}</p>}
+            <div className="ev-radio-row">
+              {(q.assessment_options || []).map((opt) => (
+                <label
+                  className={answers[q.code] === opt.code ? "selected" : ""}
+                  key={opt.id || opt.code}
+                >
+                  <input
+                    type="radio"
+                    name={q.code}
+                    checked={answers[q.code] === opt.code}
+                    onChange={() => onChange(q.code, opt.code)}
+                  />
+                  {opt.label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        ))}
       <div className="ev-next">
         <button className="ev-button" disabled={!valid} onClick={onNext}>
           Continue →

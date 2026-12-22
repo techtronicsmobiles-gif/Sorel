@@ -524,14 +524,89 @@ export function VariantsView() {
 export function QuestionsView() {
   const toast = useToast()
   const [modal, setModal] = useState(null)
+  const [optionModal, setOptionModal] = useState(null)
+  const [saving, setSaving] = useState(false)
   const { data: questions = [], loading, error, reload } = useAdminQuery('/api/admin/questions')
 
   async function saveQuestion(e) {
     e.preventDefault()
+    if (saving) return
+    setSaving(true)
     try {
-      await apiRequest('/api/admin/questions', { method: 'POST', body: modal })
-      toast.push('Question saved.')
+      if (modal.id) {
+        await apiRequest('/api/admin/questions', {
+          method: 'PATCH',
+          body: {
+            id: modal.id,
+            payload: {
+              category: modal.category,
+              question_text: modal.question_text,
+              help_text: modal.help_text || '',
+              display_order: Number(modal.display_order ?? 150),
+              is_required: modal.is_required !== false,
+            },
+          },
+        })
+        toast.push('Question updated.')
+      } else {
+        await apiRequest('/api/admin/questions', { method: 'POST', body: modal })
+        toast.push('Question created. Add at least one active option so it appears on the customer assessment flow.')
+      }
       setModal(null)
+      reload()
+    } catch (err) {
+      toast.push(err.message, 'error')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function toggleQuestion(q) {
+    try {
+      await apiRequest('/api/admin/questions', {
+        method: 'PATCH',
+        body: { id: q.id, payload: { is_active: !q.is_active } },
+      })
+      toast.push(`Question ${q.is_active ? 'deactivated' : 'activated'}.`)
+      reload()
+    } catch (err) {
+      toast.push(err.message, 'error')
+    }
+  }
+
+  async function saveOption(e) {
+    e.preventDefault()
+    if (saving || !optionModal) return
+    setSaving(true)
+    try {
+      await apiRequest('/api/admin/questions', {
+        method: 'POST',
+        body: {
+          resource: 'option',
+          question_id: optionModal.question_id,
+          label: optionModal.label,
+          deduction_type: optionModal.deduction_type,
+          deduction_value: Number(optionModal.deduction_value || 0),
+          display_order: Number(optionModal.display_order ?? 100),
+        },
+      })
+      toast.push('Option added to assessment question.')
+      setOptionModal(null)
+      reload()
+    } catch (err) {
+      toast.push(err.message, 'error')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function toggleOption(opt) {
+    try {
+      await apiRequest('/api/admin/questions', {
+        method: 'PATCH',
+        body: { resource: 'option', id: opt.id, payload: { is_active: !opt.is_active } },
+      })
+      toast.push(`Option ${opt.is_active ? 'disabled' : 'enabled'}.`)
       reload()
     } catch (err) {
       toast.push(err.message, 'error')
@@ -541,34 +616,91 @@ export function QuestionsView() {
   return (
     <>
       <div className="sa-page-head">
-        <div><h1>Assessment Questions</h1><p>Manage dynamic condition questions and option deductions.</p></div>
-        <button type="button" className="sa-btn" onClick={() => setModal({ code: '', category: 'display', question_text: '', help_text: '', display_order: 150 })}><Plus size={14} /> Add Question</button>
+        <div>
+          <h1>Assessment Questions</h1>
+          <p>Manage dynamic condition questions and option deductions. Active custom questions with options appear automatically on the customer sell flow.</p>
+        </div>
+        <button
+          type="button"
+          className="sa-btn"
+          onClick={() => setModal({ code: '', category: 'display', question_text: '', help_text: '', display_order: 150, is_required: true })}
+        >
+          <Plus size={14} /> Add Question
+        </button>
       </div>
       {error && <ErrorView message={error} onRetry={reload} />}
       {loading ? <div className="sa-card"><p>Loading questions...</p></div> : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {(questions || []).map((q) => (
             <div className="sa-card" key={q.id}>
-              <div className="sa-card-head">
+              <div className="sa-card-head" style={{ flexWrap: 'wrap' }}>
                 <div>
                   <span className="sa-badge info">{q.category}</span>{' '}
                   <strong style={{ marginLeft: 6 }}>{q.question_text}</strong>
+                  <div style={{ fontSize: 11.5, color: '#52665f', marginTop: 3 }}>
+                    Code: <code>{q.code}</code>{q.help_text ? ` · ${q.help_text}` : ''}
+                  </div>
                 </div>
-                <span className={`sa-badge ${q.is_active ? 'success' : 'neutral'}`}>{q.is_active ? 'Active' : 'Inactive'}</span>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <span className={`sa-badge ${q.is_active ? 'success' : 'neutral'}`}>{q.is_active ? 'Active' : 'Inactive'}</span>
+                  <button
+                    type="button"
+                    className="sa-btn sa-btn-secondary sa-btn-sm"
+                    onClick={() =>
+                      setOptionModal({
+                        question_id: q.id,
+                        question_text: q.question_text,
+                        label: '',
+                        deduction_type: 'percentage',
+                        deduction_value: 0,
+                        display_order: ((q.assessment_options || []).length + 1) * 10,
+                      })
+                    }
+                  >
+                    <Plus size={12} /> Option
+                  </button>
+                  <button type="button" className="sa-btn sa-btn-secondary sa-btn-sm" onClick={() => setModal({ ...q })}>
+                    Edit
+                  </button>
+                  <button type="button" className="sa-btn sa-btn-secondary sa-btn-sm" onClick={() => toggleQuestion(q)}>
+                    {q.is_active ? 'Deactivate' : 'Activate'}
+                  </button>
+                </div>
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                {(q.assessment_options || []).map((opt) => (
-                  <span key={opt.id} className="sa-badge neutral">
-                    {opt.label} ({opt.deduction_type === 'percentage' ? `-${opt.deduction_value}%` : `-₹${opt.deduction_value}`})
-                  </span>
-                ))}
+                {(q.assessment_options || []).length === 0 ? (
+                  <span style={{ fontSize: 12, color: '#52665f' }}>No options yet — add options so customers can select an answer.</span>
+                ) : (
+                  (q.assessment_options || []).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => toggleOption(opt)}
+                      title="Click to toggle option active/inactive"
+                      className={`sa-badge ${opt.is_active !== false ? 'neutral' : 'danger'}`}
+                      style={{ cursor: 'pointer', opacity: opt.is_active !== false ? 1 : 0.65 }}
+                    >
+                      {opt.label} ({opt.deduction_type === 'percentage' ? `-${opt.deduction_value}%` : `-₹${opt.deduction_value}`})
+                      {opt.is_active === false ? ' · Off' : ''}
+                    </button>
+                  ))
+                )}
               </div>
             </div>
           ))}
         </div>
       )}
       {modal && (
-        <Modal title="Add Assessment Question" onClose={() => setModal(null)} footer={<><button type="button" className="sa-btn sa-btn-secondary" onClick={() => setModal(null)}>Cancel</button><button type="submit" form="q-form" className="sa-btn">Save</button></>}>
+        <Modal
+          title={modal.id ? 'Edit Assessment Question' : 'Add Assessment Question'}
+          onClose={() => setModal(null)}
+          footer={
+            <>
+              <button type="button" className="sa-btn sa-btn-secondary" onClick={() => setModal(null)}>Cancel</button>
+              <button type="submit" form="q-form" className="sa-btn" disabled={saving}>{saving ? 'Saving...' : 'Save'}</button>
+            </>
+          }
+        >
           <form id="q-form" onSubmit={saveQuestion} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <label className="sa-field">Category
               <select className="sa-select" value={modal.category} onChange={(e) => setModal({ ...modal, category: e.target.value })}>
@@ -576,7 +708,37 @@ export function QuestionsView() {
               </select>
             </label>
             <label className="sa-field">Question Text<input className="sa-input" required value={modal.question_text} onChange={(e) => setModal({ ...modal, question_text: e.target.value })} /></label>
-            <label className="sa-field">Help Text<input className="sa-input" value={modal.help_text} onChange={(e) => setModal({ ...modal, help_text: e.target.value })} /></label>
+            <label className="sa-field">Help Text<input className="sa-input" value={modal.help_text || ''} onChange={(e) => setModal({ ...modal, help_text: e.target.value })} /></label>
+            <label className="sa-field">Display Order<input className="sa-input" type="number" value={modal.display_order ?? 150} onChange={(e) => setModal({ ...modal, display_order: e.target.value })} /></label>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
+              <input type="checkbox" style={{ width: 'auto' }} checked={modal.is_required !== false} onChange={(e) => setModal({ ...modal, is_required: e.target.checked })} />
+              Required on customer assessment
+            </label>
+          </form>
+        </Modal>
+      )}
+      {optionModal && (
+        <Modal
+          title={`Add Option · ${optionModal.question_text}`}
+          onClose={() => setOptionModal(null)}
+          footer={
+            <>
+              <button type="button" className="sa-btn sa-btn-secondary" onClick={() => setOptionModal(null)}>Cancel</button>
+              <button type="submit" form="opt-form" className="sa-btn" disabled={saving}>{saving ? 'Saving...' : 'Add Option'}</button>
+            </>
+          }
+        >
+          <form id="opt-form" onSubmit={saveOption} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <label className="sa-field">Option Label<input className="sa-input" required placeholder="e.g. Under official warranty" value={optionModal.label} onChange={(e) => setOptionModal({ ...optionModal, label: e.target.value })} /></label>
+            <div className="sa-form-grid">
+              <label className="sa-field">Deduction Type
+                <select className="sa-select" value={optionModal.deduction_type} onChange={(e) => setOptionModal({ ...optionModal, deduction_type: e.target.value })}>
+                  <option value="percentage">Percentage (%)</option>
+                  <option value="fixed">Fixed Amount (INR)</option>
+                </select>
+              </label>
+              <label className="sa-field">Deduction Value<input className="sa-input" type="number" min={0} required value={optionModal.deduction_value} onChange={(e) => setOptionModal({ ...optionModal, deduction_value: e.target.value })} /></label>
+            </div>
           </form>
         </Modal>
       )}

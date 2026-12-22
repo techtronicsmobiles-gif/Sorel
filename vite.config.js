@@ -58,7 +58,7 @@ export default defineConfig(({ mode }) => {
         name: 'social-image-url',
         transformIndexHtml(html) {
           return origin
-            ? html.replace(
+            ? html.replaceAll(
                 'content="/social-card.png"',
                 'content="' + new URL('/social-card.png', origin).href + '"',
               )

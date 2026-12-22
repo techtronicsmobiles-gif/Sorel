@@ -4,9 +4,26 @@ import { models as fallbackModels } from '../data/models'
 import { variants as fallbackVariants } from '../data/variants'
 import { apiRequest } from './api'
 
+export const BASELINE_ASSESSMENT_CODES = new Set([
+  'display_condition',
+  'touchscreen_working',
+  'body_condition',
+  'battery_health',
+  'camera_working',
+  'audio_working',
+  'charging_port',
+  'buttons_working',
+  'connectivity_working',
+  'biometrics_working',
+  'repair_history',
+  'water_damage',
+  'accessories',
+])
+
 let liveBrands = fallbackBrands
 let liveModels = fallbackModels
 let liveVariants = fallbackVariants
+let liveQuestions = []
 let liveFaqs = []
 let liveSettings = {}
 let hydrated = false
@@ -19,7 +36,7 @@ function notify() {
   for (const fn of listeners) fn(version)
 }
 
-export function applyCatalogueBootstrap({ brands, models, variants, faqs, settings } = {}) {
+export function applyCatalogueBootstrap({ brands, models, variants, questions, faqs, settings } = {}) {
   if (Array.isArray(brands) && brands.length > 0) {
     liveBrands = brands.map((b) => ({
       id: b.slug,
@@ -53,6 +70,14 @@ export function applyCatalogueBootstrap({ brands, models, variants, faqs, settin
       minPrice: Number(v.min_price || 500),
     }))
   }
+  if (Array.isArray(questions)) {
+    liveQuestions = questions.map((q) => ({
+      ...q,
+      assessment_options: (q.assessment_options || [])
+        .filter((o) => o.is_active !== false)
+        .sort((a, b) => (a.display_order ?? 100) - (b.display_order ?? 100)),
+    }))
+  }
   if (Array.isArray(faqs)) liveFaqs = faqs
   if (settings && typeof settings === 'object') liveSettings = settings
   hydrated = true
@@ -74,12 +99,13 @@ export async function hydrateCatalogueFromBackend({ force = false } = {}) {
       }
     } catch {
       try {
-        const [bRows, mRows, vRows] = await Promise.all([
+        const [bRows, mRows, vRows, qRows] = await Promise.all([
           apiRequest('/api/catalogue/brands', { auth: false }),
           apiRequest('/api/catalogue/models', { auth: false }),
           apiRequest('/api/catalogue/variants', { auth: false }),
+          apiRequest('/api/assessment/questions', { auth: false }).catch(() => []),
         ])
-        applyCatalogueBootstrap({ brands: bRows, models: mRows, variants: vRows })
+        applyCatalogueBootstrap({ brands: bRows, models: mRows, variants: vRows, questions: qRows })
       } catch {
         // Keep baseline catalogue when offline
       }
@@ -106,9 +132,22 @@ export function useCatalogue() {
     brands: liveBrands,
     models: liveModels,
     variants: liveVariants,
+    questions: liveQuestions,
+    customQuestions: getCustomAssessmentQuestions(),
     faqs: liveFaqs,
     settings: liveSettings,
   }
+}
+
+export function getCustomAssessmentQuestions(questions = liveQuestions) {
+  return (questions || []).filter(
+    (q) =>
+      q &&
+      q.is_active !== false &&
+      !BASELINE_ASSESSMENT_CODES.has(q.code) &&
+      Array.isArray(q.assessment_options) &&
+      q.assessment_options.length > 0
+  )
 }
 
 export const getBrands = () => liveBrands

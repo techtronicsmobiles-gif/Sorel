@@ -8,7 +8,7 @@ const titles = {
   login: 'Sign in',
   account: 'Your account',
   contact: 'Contact and pickup support',
-  admin: 'Demo administration',
+  admin: 'Admin portal',
   'image-credits': 'Image credits',
 }
 export function pageTitle(pathname) {

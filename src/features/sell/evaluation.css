@@ -1,6 +1,6 @@
-﻿.ev-flow {
-  --ev-muted: #7b8085;
-  color: #33383d;
+.ev-flow {
+  --ev-muted: #52605c;
+  color: #25302c;
 }
 .ev-flow h1 {
   font-size: 28px;
@@ -18,10 +18,10 @@
 .ev-breadcrumb {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  color: #80858a;
+  gap: 8px 10px;
+  color: #52605c;
   font-size: 13px;
-  margin-bottom: 30px;
+  margin-bottom: 24px;
 }
 .ev-catalogue-head {
   display: flex;
@@ -285,8 +285,8 @@
   margin: 10px 0 0;
 }
 .ev-summary li {
-  color: #7b8085;
-  font-size: 12px;
+  color: #52605c;
+  font-size: 12.5px;
   line-height: 1.6;
   margin-top: 8px;
 }
@@ -313,8 +313,8 @@
   margin: 24px 0;
 }
 .ev-price {
-  color: #f45d5d;
-  font-size: 40px;
+  color: #c93434;
+  font-size: clamp(2rem, 4vw, 2.5rem);
   display: block;
   margin: 8px 0;
   font-weight: 700;
@@ -358,13 +358,18 @@
 }
 .ev-close {
   position: absolute;
-  right: 12px;
-  top: 12px;
+  right: 10px;
+  top: 10px;
+  width: 44px;
+  height: 44px;
   background: white;
+  border: 1px solid #d5ded9;
   border-radius: 50%;
   padding: 5px;
   display: flex;
-  z-index: 1;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
 }
 .ev-login-art {
   background: var(--green);
@@ -467,6 +472,10 @@
 @media (max-width: 760px) {
   .ev-layout {
     grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .ev-panel {
+    padding: 20px 16px;
   }
   .ev-summary {
     position: static;
@@ -474,43 +483,117 @@
   .ev-catalogue-head {
     flex-direction: column;
     align-items: stretch;
+    gap: 14px;
+    margin-bottom: 22px;
   }
   .ev-catalogue-head .search {
     width: 100%;
   }
+  .ev-filters {
+    gap: 8px;
+    margin: 14px 0 22px;
+  }
+  .ev-filters button {
+    padding: 10px 16px;
+    min-height: 44px;
+    font-size: 13.5px;
+  }
   .ev-model-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .ev-model {
+    min-height: 190px;
+    padding: 14px 10px;
+    gap: 10px;
+  }
+  .ev-model .device-image {
+    width: 108px;
+    height: 120px;
+  }
+  .ev-radio-row {
+    gap: 10px;
+  }
+  .ev-radio-row label {
+    flex: 1 1 120px;
+    min-height: 48px;
+    padding: 12px 14px;
   }
   .ev-cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
   }
   .ev-option > span {
-    font-size: 12px;
+    font-size: 12.5px;
+    padding: 10px 8px;
+  }
+  .ev-art {
+    height: 98px;
+  }
+  .ev-next {
+    position: sticky;
+    bottom: 0;
+    z-index: 10;
+    background: linear-gradient(to top, #fff 80%, rgba(255, 255, 255, 0));
+    margin: 22px -16px -20px;
+    padding: 14px 16px calc(14px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid #eef2f0;
+  }
+  .ev-next .ev-button {
+    width: 100%;
+    min-height: 48px;
   }
   .ev-flow h1 {
-    font-size: 24px;
+    font-size: 22px;
   }
   .ev-estimate {
     grid-template-columns: 1fr;
-    gap: 20px;
+    gap: 18px;
+    padding: 20px 16px;
   }
   .ev-estimate > .device-image {
-    height: 200px;
+    height: 190px;
+  }
+  .ev-estimate .ev-button,
+  .ev-final .ev-button {
+    width: 100%;
+    min-height: 48px;
+  }
+  .ev-final .ev-price {
+    font-size: clamp(2.1rem, 9vw, 2.75rem);
+  }
+  .ev-login {
+    width: calc(100% - 20px);
+    max-height: 92dvh;
+    overflow-y: auto;
   }
   .ev-login-grid {
     grid-template-columns: 1fr;
   }
   .ev-login-art {
-    padding: 22px;
+    padding: 20px 52px 18px 20px;
     min-height: 0;
   }
   .ev-login-art > div {
     display: none;
   }
   .ev-login-art h2 {
-    font-size: 23px;
+    font-size: 21px;
   }
   .ev-login form {
-    padding: 25px 22px;
+    padding: 20px 18px calc(20px + env(safe-area-inset-bottom, 0px));
+  }
+}
+@media (max-width: 360px) {
+  .ev-cards,
+  .ev-model-grid {
+    gap: 8px;
+  }
+  .ev-option > span {
+    font-size: 11.5px;
+    min-height: 58px;
+  }
+  .ev-art {
+    height: 84px;
   }
 }

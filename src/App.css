@@ -5,8 +5,21 @@
 .site-header {
   background: white;
   border-bottom: 1px solid var(--line);
-  position: relative;
-  z-index: 5;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+.nav-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(7, 59, 49, 0.35);
+  z-index: 15;
+}
+.nav-sell-mobile {
+  display: none;
 }
 .header-inner,
 .nav,
@@ -496,7 +509,7 @@ details[open] > summary > svg {
 .footer {
   background: #f6f9f6;
   border-top: 1px solid var(--line);
-  padding: 32px 0;
+  padding: 32px 0 calc(32px + env(safe-area-inset-bottom, 0px));
 }
 .footer .brand {
   font-size: 1.6rem;
@@ -949,7 +962,14 @@ details[open] > summary > svg {
   .menu {
     display: flex;
     justify-content: center;
+    align-items: center;
+    min-width: 44px;
+    min-height: 44px;
     padding: 8px;
+  }
+  .login {
+    min-height: 44px;
+    padding: 0 12px;
   }
   .nav-actions {
     gap: 8px;
@@ -963,19 +983,30 @@ details[open] > summary > svg {
     top: 100%;
     left: 0;
     right: 0;
+    z-index: 25;
     background: #fff;
     flex-direction: column;
     align-items: stretch;
-    gap: 0;
-    padding: 8px 16px 14px;
+    gap: 2px;
+    padding: 10px 16px calc(16px + env(safe-area-inset-bottom, 0px));
     border-bottom: 1px solid var(--line);
-    box-shadow: 0 10px 15px #16342410;
+    box-shadow: 0 12px 24px #16342422;
   }
   .nav a {
     padding: 12px;
+    min-height: 44px;
+    border-radius: 8px;
+  }
+  .nav a.current {
+    background: var(--soft);
   }
   .nav a.current:after {
     display: none;
+  }
+  .nav-sell-mobile {
+    display: inline-flex;
+    margin-top: 8px;
+    width: 100%;
   }
   .home {
     padding-top: 16px;
@@ -1117,12 +1148,19 @@ details[open] > summary > svg {
   }
   .side-nav {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    gap: 6px;
+    padding: 8px;
   }
   .side-nav a,
   .side-nav button {
-    padding: 8px;
+    padding: 10px 12px;
+    min-height: 44px;
     font-size: 0.87rem;
+    white-space: nowrap;
+    flex-shrink: 0;
   }
   .track-form {
     grid-template-columns: 1fr;
@@ -1141,16 +1179,49 @@ details[open] > summary > svg {
     flex-wrap: wrap;
   }
 }
-@media (max-width: 370px) {
+@media (max-width: 390px) {
+  .wrap {
+    width: calc(100% - 24px);
+  }
+  .brand {
+    font-size: 1.48rem;
+    gap: 6px;
+  }
+  .brand img {
+    width: 28px;
+    height: 28px;
+  }
+  .login {
+    padding: 0 10px;
+    font-size: 0.83rem;
+    gap: 5px;
+  }
   .hero-copy {
-    padding-inline: 17px;
+    padding-inline: 16px;
+  }
+  .hero-actions {
+    flex-direction: column;
+    align-items: stretch;
   }
   .hero-actions .button {
-    padding: 9px;
-    font-size: 0.79rem;
+    width: 100%;
+    padding: 11px 14px;
+    font-size: 0.88rem;
+  }
+  .home-brands,
+  .brand-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .steps-grid,
+  .model-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pickup-banner ul {
+    grid-template-columns: 1fr;
   }
   .section-title {
     gap: 6px;
+    flex-wrap: wrap;
   }
   .trust-strip b {
     font-size: 0.72rem;

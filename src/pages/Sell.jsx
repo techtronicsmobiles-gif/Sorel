@@ -124,7 +124,7 @@ function Catalogue({ brand, brands, models }) {
   );
 }
 
-function DeviceJourney({ brand, model, step }) {
+function DeviceJourney({ brand, model, step, customQuestions = [] }) {
   const navigate = useNavigate();
   const auth = useAuth();
   const key = "draft:" + model.id;
@@ -158,7 +158,9 @@ function DeviceJourney({ brand, model, step }) {
     ...(answers.display === "Yes" ? ["screen"] : []),
     "functions",
     "accessories",
+    ...(customQuestions.length > 0 ? ["extra"] : []),
   ];
+  const lastAssessmentStep = steps[steps.length - 1];
   const index = steps.indexOf(step);
   const name =
     model.name +
@@ -264,7 +266,13 @@ function DeviceJourney({ brand, model, step }) {
       ? basicQuestions.every((q) => q.choices.includes(answers[q.id]))
       : s === "screen"
         ? details.every((q) => q.choices.includes(answers[q.id]))
-        : draft.completed.includes(s);
+        : s === "extra"
+          ? customQuestions.every(
+              (q) =>
+                q.is_required === false ||
+                (q.assessment_options || []).some((o) => o.code === answers[q.code]),
+            )
+          : draft.completed.includes(s);
 
   const missing = steps.find((s) => !validStep(s));
   if (step && !variant) return <Navigate replace to={root} />;
@@ -276,7 +284,7 @@ function DeviceJourney({ brand, model, step }) {
   )
     return <Navigate replace to={root + "/" + missing} />;
   if (["estimate", "pickup"].includes(step) && !auth.loading && !auth.user)
-    return <Navigate replace to={root + "/accessories"} />;
+    return <Navigate replace to={root + "/" + lastAssessmentStep} />;
 
   function next() {
     const nextAnswers = { ...answers };
@@ -296,7 +304,7 @@ function DeviceJourney({ brand, model, step }) {
       quotation: null,
       completed: [...new Set([...draft.completed, step])],
     });
-    if (step === "accessories" && !auth.user) setShowAuth(true);
+    if (step === lastAssessmentStep && !auth.user) setShowAuth(true);
     else navigate(root + "/" + (steps[index + 1] || "estimate"));
   }
 
@@ -317,7 +325,10 @@ function DeviceJourney({ brand, model, step }) {
 
       const result = await apiRequest("/api/bookings", {
         method: "POST",
-        headers: { "X-Idempotency-Key": idempKey },
+        headers: {
+          "X-Idempotency-Key": idempKey,
+          ...(contact.turnstileToken ? { "X-Turnstile-Token": contact.turnstileToken } : {}),
+        },
         body: {
           quotationId: activeQuote.quotation.id,
           customerName: contact.name,
@@ -331,6 +342,7 @@ function DeviceJourney({ brand, model, step }) {
           pickupDate: contact.date,
           pickupSlotId: contact.pickupSlotId,
           idempotencyKey: idempKey,
+          ...(contact.turnstileToken ? { turnstileToken: contact.turnstileToken } : {}),
         },
       });
 
@@ -351,7 +363,7 @@ function DeviceJourney({ brand, model, step }) {
     : step === "pickup"
       ? root + "/estimate"
       : step === "estimate"
-        ? root + "/accessories"
+        ? root + "/" + lastAssessmentStep
         : index > 0
           ? root + "/" + steps[index - 1]
           : root;
@@ -386,6 +398,19 @@ function DeviceJourney({ brand, model, step }) {
         .filter(([id]) => answers[id] === "Yes")
         .map(([, label]) => label),
     ],
+    ...(customQuestions.length > 0
+      ? [
+          [
+            "Additional Checks",
+            customQuestions
+              .filter((q) => answers[q.code])
+              .map((q) => {
+                const opt = (q.assessment_options || []).find((o) => o.code === answers[q.code]);
+                return `${q.question_text}: ${opt?.label || answers[q.code]}`;
+              }),
+          ],
+        ]
+      : []),
   ];
 
   const maxVariantPrice =
@@ -444,7 +469,7 @@ function DeviceJourney({ brand, model, step }) {
         <div className="ev-layout">
           <section className="ev-panel">
             <Assessment
-              {...{ step, answers }}
+              {...{ step, answers, customQuestions }}
               onChange={change}
               onNext={next}
             />
@@ -531,7 +556,7 @@ function DeviceJourney({ brand, model, step }) {
 
 export default function Sell() {
   const { brandId, modelId, step } = useParams();
-  const { brands, models } = useCatalogue();
+  const { brands, models, customQuestions } = useCatalogue();
   const brand = brands.find((b) => b.id === brandId);
   const model = models.find((m) => m.id === modelId);
 
@@ -545,7 +570,7 @@ export default function Sell() {
       </EmptyState>
     );
   return model ? (
-    <DeviceJourney key={model.id} {...{ brand, model, step }} />
+    <DeviceJourney key={model.id} {...{ brand, model, step, customQuestions }} />
   ) : (
     <Catalogue key={brandId || "brands"} brand={brand} brands={brands} models={models} />
   );

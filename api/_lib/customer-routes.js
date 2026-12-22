@@ -450,6 +450,7 @@ export async function handlePublicAndCustomerRoutes(req, res, pathname, searchPa
       { data: slots },
       { data: faqs },
       { data: settings },
+      { data: questions },
     ] = await Promise.all([
       admin.from('brands').select('id, slug, name, logo_url, display_order').eq('is_active', true).is('deleted_at', null).order('display_order').order('name'),
       admin.from('device_models').select('id, brand_id, slug, name, series, release_year, image_url, image_attribution, is_popular, brands!inner(id, slug, name, logo_url, is_active)').eq('is_active', true).eq('brands.is_active', true).is('deleted_at', null).order('is_popular', { ascending: false }).order('name'),
@@ -460,6 +461,7 @@ export async function handlePublicAndCustomerRoutes(req, res, pathname, searchPa
       admin.from('pickup_slots').select('id, city_id, label, start_time, end_time, max_bookings').eq('is_active', true).order('start_time'),
       admin.from('faqs').select('id, category, question, answer, display_order').eq('is_active', true).order('display_order'),
       admin.from('admin_settings').select('key, value').eq('is_public', true),
+      admin.from('assessment_questions').select('id, code, category, step_group, question_text, help_text, input_type, display_order, is_required, assessment_options(id, code, label, description, deduction_type, deduction_value, display_order, is_active)').eq('is_active', true).order('display_order'),
     ])
 
     const seenQ = new Set()
@@ -470,12 +472,20 @@ export async function handlePublicAndCustomerRoutes(req, res, pathname, searchPa
       return true
     })
 
+    const activeQuestions = (questions || []).map((q) => ({
+      ...q,
+      assessment_options: (q.assessment_options || [])
+        .filter((o) => o.is_active !== false)
+        .sort((a, b) => (a.display_order ?? 100) - (b.display_order ?? 100)),
+    }))
+
     return ok(
       res,
       {
         brands: brands || [],
         models: models || [],
         variants: variants || [],
+        questions: activeQuestions,
         locations: {
           districts: districts || [],
           cities: cities || [],
@@ -542,7 +552,13 @@ export async function handlePublicAndCustomerRoutes(req, res, pathname, searchPa
       .eq('is_active', true)
       .order('display_order')
     if (error) return fail(res, error.message, 500)
-    return ok(res, data || [], 200, { 'Cache-Control': 'public, s-maxage=120, stale-while-revalidate=300' })
+    const filtered = (data || []).map((q) => ({
+      ...q,
+      assessment_options: (q.assessment_options || [])
+        .filter((o) => o.is_active !== false)
+        .sort((a, b) => (a.display_order ?? 100) - (b.display_order ?? 100)),
+    }))
+    return ok(res, filtered, 200, { 'Cache-Control': 'public, s-maxage=120, stale-while-revalidate=300' })
   }
 
   // 6. Public CMS content (FAQs & active banners — deduplicated)
@@ -672,11 +688,16 @@ export async function handlePublicAndCustomerRoutes(req, res, pathname, searchPa
       admin.from('pricing_versions').select('id, version_number, name').eq('status', 'active').maybeSingle(),
       admin
         .from('assessment_questions')
-        .select('id, code, category, question_text, assessment_options(id, code, label, deduction_type, deduction_value)')
+        .select('id, code, category, question_text, assessment_options(id, code, label, deduction_type, deduction_value, is_active)')
         .eq('is_active', true),
     ])
     if (!variant) return fail(res, 'Selected smartphone model or variant is currently unavailable.', 404)
     if (!activeVersion) return fail(res, 'No active pricing version configured.', 503)
+
+    const activeQuestions = (questions || []).map((q) => ({
+      ...q,
+      assessment_options: (q.assessment_options || []).filter((o) => o.is_active !== false),
+    }))
 
     const { data: rules } = await admin
       .from('pricing_rules')
@@ -692,7 +713,7 @@ export async function handlePublicAndCustomerRoutes(req, res, pathname, searchPa
         base_price: variant.base_price,
         min_price: variant.min_price,
       },
-      questions: questions || [],
+      questions: activeQuestions,
       pricingRules: rules || [],
       answers,
     })

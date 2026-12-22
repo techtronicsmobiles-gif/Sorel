@@ -6,7 +6,8 @@ Maintain separate Supabase projects for **Staging** and **Production**.
 - **Client-safe browser variables (`VITE_*` ONLY):**
   - `VITE_SUPABASE_URL`
   - `VITE_SUPABASE_PUBLISHABLE_KEY` (`sb_publishable_*`)
-  - `VITE_SITE_ORIGIN` (e.g. `https://sorel.in`)
+  - `VITE_SITE_ORIGIN` (e.g. `https://sorel.in` — required for production canonical URLs, `sitemap.xml`, `robots.txt`, and Open Graph cards)
+  - `VITE_TURNSTILE_SITE_KEY` *(optional Cloudflare Turnstile public site key — enables anti-bot widget on pickup booking)*
   - `VITE_API_BASE_URL` *(set ONLY if frontend and API are hosted on different origins, e.g. `https://api.sorel.in`)*
   - `VITE_SENTRY_DSN` *(optional)*
 - **Server-only secrets (NEVER prefix with `VITE_` and NEVER commit to Git):**
@@ -30,7 +31,8 @@ Maintain separate Supabase projects for **Staging** and **Production**.
 6. `supabase/migrations/0006_grants_for_data_api.sql`
 7. `supabase/migrations/0007_series_catalogue_and_booking_sync.sql`
 8. `supabase/migrations/0008_production_hardening_rpcs_and_rate_limits.sql`
-9. `supabase/seed.sql` *(safe to rerun — uses `ON CONFLICT DO NOTHING` and `WHERE NOT EXISTS`)*
+9. `supabase/migrations/0009_fix_orders_pickups_rls_recursion.sql`
+10. `supabase/seed.sql` *(safe to rerun — uses `ON CONFLICT DO NOTHING` and `WHERE NOT EXISTS`)*
 
 Then run the idempotent Node scripts locally against your target environment:
 ```powershell
@@ -114,8 +116,9 @@ Remove-Item Env:BOOTSTRAP_SUPER_ADMIN_PASSWORD
    - Ensure SPA fallback serves `index.html` for client routes (`/sell/*`, `/admin/*`, `/track`, `/account/*`).
 
 ### Option B: Single-Host Deployment (Vercel Pro for Commercial Production)
-- `vercel.json` builds `dist`, rewrites `/api/(.*)` to `api/[...route].js`, and rewrites SPA routes to `/index.html`.
-- Configure both `VITE_*` and server-only environment variables in Vercel Project Settings.
+- `npm run build` runs `vite build && node scripts/prerender-seo.mjs`, producing prerendered static HTML for public routes (`/`, `/sell`, `/sell/<brand>`, `/sell/<brand>/<model>`, `/contact`, `/track`, `/image-credits`), static `dist/404.html`, `dist/sitemap.xml`, and `dist/robots.txt`.
+- `vercel.json` enables `cleanUrls: true`, routes `/api/(.*)` to `api/[...route].js`, sets `X-Robots-Tag: noindex, nofollow` on `/admin/*`, `/account/*`, `/booking/*`, `/login`, and `/api/*`, and avoids a blind catch-all rewrite so unknown URLs return real HTTP `404` responses via `dist/404.html`.
+- Configure both `VITE_*` (including `VITE_SITE_ORIGIN`) and server-only environment variables in Vercel Project Settings.
 
 ## 6. Backup & Restore Procedure (Database + Storage)
 Supabase Free plans do **not** include automatic daily backups; Supabase Pro includes automatic daily backups (verify PITR availability per plan). Regardless of plan, maintain tested off-platform backups:
