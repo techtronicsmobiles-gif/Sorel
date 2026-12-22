@@ -16,6 +16,7 @@ import {
   Truck,
 } from 'lucide-react'
 import { BrandCard, ModelCard } from '../components/UI'
+import HomeBanners from '../components/HomeBanners'
 import { useCatalogue } from '../services/catalogue'
 import { useServiceAreas } from '../services/locations'
 import { brandName } from '../brand'
@@ -82,7 +83,7 @@ export default function Home() {
 
   return (
     <div className="wrap home">
-      <section className="hero">
+      <HomeBanners><section className="hero">
         <div className="hero-copy">
           <div className="hero-label">
             <span />
@@ -107,7 +108,7 @@ export default function Home() {
             </Link>
           </div>
         </div>
-      </section>
+      </section></HomeBanners>
       <div className="trust-strip">
         {features.map(([Icon, title, text]) => (
           <div key={title}>

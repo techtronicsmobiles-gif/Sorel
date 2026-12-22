@@ -563,11 +563,12 @@ export async function handlePublicAndCustomerRoutes(req, res, pathname, searchPa
 
   // 6. Public CMS content (FAQs & active banners — deduplicated)
   if (pathname === '/api/public/content' && method === 'GET') {
-    const [{ data: banners }, { data: faqs }, { data: settings }] = await Promise.all([
-      admin.from('banners').select('*').eq('is_active', true).order('display_order'),
+    const [{ data: banners, error: bannerError }, { data: faqs }, { data: settings }] = await Promise.all([
+      admin.from('banners').select('*').eq('is_active', true).order('display_order').order('id'),
       admin.from('faqs').select('*').eq('is_active', true).order('display_order'),
       admin.from('admin_settings').select('key, value').eq('is_public', true),
     ])
+    if (bannerError) return fail(res, 'Could not load website banners.', 500)
     const uniqueFaqs = []
     const seenQ = new Set()
     for (const f of faqs || []) {
@@ -585,7 +586,7 @@ export async function handlePublicAndCustomerRoutes(req, res, pathname, searchPa
         settings: Object.fromEntries((settings || []).map((s) => [s.key, s.value])),
       },
       200,
-      { 'Cache-Control': 'public, s-maxage=120, stale-while-revalidate=300' }
+      { 'Cache-Control': 'no-store' }
     )
   }
 

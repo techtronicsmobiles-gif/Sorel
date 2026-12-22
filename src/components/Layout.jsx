@@ -2,6 +2,7 @@ import { Suspense, useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { MapPin, Menu, UserRound, X } from 'lucide-react'
 import Brand from './Brand'
+import MobileNavigation from './MobileNavigation'
 import { Loading } from './UI'
 import { brandName, brandDescription } from '../brand'
 import { useAuth } from '../services/auth'
@@ -149,6 +150,7 @@ export default function Layout() {
           </nav>
         </div>
       </footer>
+      {!open && <MobileNavigation signedIn={signedIn} />}
     </>
   )
 }

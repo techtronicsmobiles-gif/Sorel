@@ -1,4 +1,5 @@
 import http from 'http'
+import serve from 'serve-handler'
 import { loadEnv, validateServerEnv } from '../api/_lib/env.js'
 import { logServerEvent } from '../api/_lib/server.js'
 import handler from '../api/[...route].js'
@@ -12,8 +13,34 @@ if (problems.length > 0) {
 const PORT = Number(process.env.PORT || process.env.API_PORT || 8787)
 const HOST = process.env.HOST || '0.0.0.0'
 
+const serveBuild = process.argv.includes('--serve-dist')
+const staticOptions = { public: 'dist', directoryListing: false }
+
+async function dispatch(req, res) {
+  if (!serveBuild) return handler(req, res)
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow')
+  const pathname = new URL(req.url, 'http://localhost').pathname
+  if (pathname === '/api' || pathname.startsWith('/api/')) return handler(req, res)
+  if (!['GET', 'HEAD'].includes(req.method)) {
+    res.writeHead(405, { Allow: 'GET, HEAD' })
+    return res.end()
+  }
+  res.setHeader('X-Content-Type-Options', 'nosniff')
+  res.setHeader('X-Frame-Options', 'DENY')
+  const clientRoute = /^\/(?:login|admin(?:\/.*)?|account(?:\/[^/]+)?|booking\/[^/]+|sell(?:\/[^/]+){0,3})\/?$/
+  if (clientRoute.test(pathname)) {
+    return serve(req, res, staticOptions, {
+      sendError() {
+        req.url = '/'
+        return serve(req, res, staticOptions)
+      },
+    })
+  }
+  return serve(req, res, staticOptions)
+}
+
 const server = http.createServer((req, res) => {
-  handler(req, res).catch((err) => {
+  dispatch(req, res).catch((err) => {
     logServerEvent('error', 'http_server_unhandled_error', { message: err?.message || String(err) })
     if (!res.headersSent) {
       res.statusCode = 500

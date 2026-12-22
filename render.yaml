@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: sorel-testing
+    branch: render-testing
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && VITE_SITE_ORIGIN="$RENDER_EXTERNAL_URL" npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: VITE_SUPABASE_URL
+        sync: false
+      - key: VITE_SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: IMEI_HASH_SALT
+        sync: false

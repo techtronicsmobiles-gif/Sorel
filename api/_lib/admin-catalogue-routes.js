@@ -46,13 +46,14 @@ export async function handleAdminCatalogueAndNetwork(req, res, pathname, searchP
   // --------------------------------------------------------------------------
   // 1. Public Catalogue Media Upload (Supabase Storage `catalogue-assets` OR Cloudinary)
   // --------------------------------------------------------------------------
-  if (pathname === '/api/admin/media/upload' && method === 'POST') {
-    if (!checkPerm(actor, res, 'catalogue.edit')) return true
+  const bannerUpload = pathname === '/api/admin/banners/upload'
+  if ((bannerUpload || pathname === '/api/admin/media/upload') && method === 'POST') {
+    if (!checkPerm(actor, res, bannerUpload ? 'cms.manage' : 'catalogue.edit')) return true
     if (!(await applyRateLimit(res, admin, `media-upload:${actor.user.id}`, { limit: 30, windowMs: 60_000 }))) return true
     const body = await readJsonBody(req, MEDIA_MAX_BODY_BYTES)
     if (!body) return fail(res, 'Invalid JSON body.', 400)
 
-    if (body.provider === 'cloudinary-signature') {
+    if (!bannerUpload && body.provider === 'cloudinary-signature') {
       const sig = createCloudinaryUploadSignature({ folder: body.folder })
       return ok(res, sig)
     }
@@ -72,7 +73,7 @@ export async function handleAdminCatalogueAndNetwork(req, res, pathname, searchP
 
     const ext = String(filename).split('.').pop()?.replace(/[^a-z0-9]/gi, '').toLowerCase() || 'webp'
     const safeFolder = String(folder).replace(/[^a-z0-9_-]/gi, '').toLowerCase() || 'general'
-    const path = `${safeFolder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`
+    const path = `${bannerUpload ? 'banners' : safeFolder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`
     const bucket = process.env.CATALOGUE_STORAGE_BUCKET || 'catalogue-assets'
 
     const { error: uploadErr } = await admin.storage.from(bucket).upload(path, buffer, {

@@ -7,6 +7,7 @@ import { formatINR } from '../../lib/pricing'
 import {
   useAdminQuery,
   useToast,
+  ImageUploader,
   ConfirmDialog,
   Modal,
   StatusBadge,
@@ -347,40 +348,82 @@ export function RolesView() {
 }
 
 // WEBSITE MANAGEMENT: Banners, FAQs, Support, Settings
+const emptyBanner = { title: '', subtitle: '', image_url: '', cta_label: 'Sell Now', cta_href: '/sell', display_order: 100 }
+
 export function BannersView() {
   const toast = useToast()
-  const [form, setForm] = useState({ title: '', subtitle: '', cta_label: 'Sell Now', cta_href: '/sell', placement: 'home_hero' })
-  const { data: rows = [], loading, error, reload } = useAdminQuery('/api/admin/cms?resource=banners')
-  async function add(e) {
-    e.preventDefault()
+  const [form, setForm] = useState(emptyBanner)
+  const [editing, setEditing] = useState(null)
+  const [uploading, setUploading] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const busy = uploading || saving
+  const { data: rows, loading, error, reload } = useAdminQuery('/api/admin/cms?resource=banners')
+
+  function selectBanner(banner) {
+    setEditing(banner?.id || null)
+    setForm(banner ? Object.fromEntries(Object.keys(emptyBanner).map(key => [key, banner[key] ?? ''])) : emptyBanner)
+  }
+
+  function field(key, value) {
+    setForm(previous => ({ ...previous, [key]: value }))
+  }
+
+  async function save(event) {
+    event.preventDefault()
+    if (busy) return
+    setSaving(true)
     try {
-      await apiRequest('/api/admin/cms', { method: 'POST', body: { resource: 'banners', payload: { ...form, is_active: true } } })
-      setForm({ title: '', subtitle: '', cta_label: 'Sell Now', cta_href: '/sell', placement: 'home_hero' })
-      toast.push('Banner added.')
+      await apiRequest('/api/admin/cms', {
+        method: editing ? 'PATCH' : 'POST',
+        body: { resource: 'banners', id: editing, payload: { ...form, display_order: Number(form.display_order) } },
+      })
+      toast.push(editing ? 'Banner updated.' : 'Banner added.')
+      selectBanner(null)
       reload()
     } catch (err) { toast.push(err.message, 'error') }
+    finally { setSaving(false) }
   }
-  async function toggleBanner(b) {
+
+  async function toggleBanner(banner) {
+    setSaving(true)
     try {
-      await apiRequest('/api/admin/cms', { method: 'PATCH', body: { resource: 'banners', id: b.id, payload: { is_active: !b.is_active } } })
-      toast.push(`Banner ${b.is_active ? 'hidden' : 'activated'}.`)
+      await apiRequest('/api/admin/cms', { method: 'PATCH', body: { resource: 'banners', id: banner.id, payload: { is_active: !banner.is_active } } })
+      toast.push(banner.is_active ? 'Banner hidden.' : 'Banner activated.')
       reload()
     } catch (err) { toast.push(err.message, 'error') }
+    finally { setSaving(false) }
   }
+
   return (
     <>
       <div className="sa-page-head"><div><h1>Banners</h1><p>Manage promotional banners for the website.</p></div></div>
-      <div className="sa-card"><form onSubmit={add} className="sa-form-grid">
-        <label className="sa-field">Title<input className="sa-input" required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></label>
-        <label className="sa-field">Subtitle<input className="sa-input" value={form.subtitle} onChange={(e) => setForm({ ...form, subtitle: e.target.value })} /></label>
-        <label className="sa-field">CTA Link<input className="sa-input" value={form.cta_href} onChange={(e) => setForm({ ...form, cta_href: e.target.value })} /></label>
-        <button type="submit" className="sa-btn"><Plus size={14} /> Add Banner</button>
+      <div className="sa-card"><form onSubmit={save}>
+        <fieldset disabled={saving} className="sa-form-grid">
+          <legend>{editing ? 'Edit banner' : 'New banner'}</legend>
+          <label className="sa-field">Title<input className="sa-input" required value={form.title} onChange={e => field('title', e.target.value)} /></label>
+          <label className="sa-field">Subtitle<input className="sa-input" value={form.subtitle} onChange={e => field('subtitle', e.target.value)} /></label>
+          <ImageUploader label="Banner image" uploadUrl="/api/admin/banners/upload" value={form.image_url} onChange={url => field('image_url', url)} onBusyChange={setUploading} />
+          <label className="sa-field">Display order<input className="sa-input" type="number" required step="1" value={form.display_order} onChange={e => field('display_order', e.target.value)} /></label>
+          <label className="sa-field">Button text<input className="sa-input" value={form.cta_label} onChange={e => field('cta_label', e.target.value)} /></label>
+          <label className="sa-field">CTA Link<input className="sa-input" value={form.cta_href} onChange={e => field('cta_href', e.target.value)} /></label>
+          <button type="submit" disabled={busy} className="sa-btn">{editing ? 'Save changes' : 'Add Banner'}</button>
+          {editing && <button type="button" disabled={busy} className="sa-btn sa-btn-secondary" onClick={() => selectBanner(null)}>Cancel</button>}
+        </fieldset>
       </form></div>
       <div className="sa-card">
         {error && <ErrorView message={error} onRetry={reload} />}
-        <div className="sa-table-wrap"><table className="sa-table"><thead><tr><th>Title</th><th>Placement</th><th>Status</th><th>Action</th></tr></thead>
-          {loading ? <SkeletonRows rows={2} cols={4} /> : (rows || []).length === 0 ? <tbody><tr><td colSpan={4}><EmptyView title="No banners configured" /></td></tr></tbody> : (
-            <tbody>{(rows || []).map((b) => <tr key={b.id}><td><strong>{b.title}</strong></td><td>{b.placement}</td><td><span className={`sa-badge ${b.is_active ? 'success' : 'neutral'}`}>{b.is_active ? 'Active' : 'Hidden'}</span></td><td><button type="button" className="sa-btn sa-btn-secondary sa-btn-sm" onClick={() => toggleBanner(b)}>{b.is_active ? 'Hide' : 'Show'}</button></td></tr>)}</tbody>
+        <div className="sa-table-wrap"><table className="sa-table">
+          <thead><tr><th>Title</th><th>Placement</th><th>Order</th><th>Status</th><th>Action</th></tr></thead>
+          {loading ? <SkeletonRows rows={2} cols={5} /> : (
+            <tbody>
+              {!rows?.length && <tr><td colSpan={5}><EmptyView title="No banners configured" /></td></tr>}
+              {rows?.map(b => <tr key={b.id}>
+                <td><strong>{b.title}</strong></td><td>{b.placement}</td><td>{b.display_order}</td>
+                <td><span className={b.is_active ? 'sa-badge success' : 'sa-badge neutral'}>{b.is_active ? 'Active' : 'Hidden'}</span></td>
+                <td><button type="button" disabled={busy} className="sa-btn sa-btn-secondary sa-btn-sm" onClick={() => selectBanner(b)}>Edit</button>
+                  <button type="button" disabled={busy} className="sa-btn sa-btn-secondary sa-btn-sm" onClick={() => toggleBanner(b)}>{b.is_active ? 'Hide' : 'Show'}</button></td>
+              </tr>)}
+            </tbody>
           )}
         </table></div>
       </div>

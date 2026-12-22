@@ -141,12 +141,12 @@ export function ConfirmDialog({ title, message, confirmLabel = 'Confirm', danger
 // ----------------------------------------------------------------------------
 // Drag & Drop Image Uploader (Uploads to public Supabase `catalogue-assets`)
 // ----------------------------------------------------------------------------
-export function ImageUploader({ label = 'Image', value, onChange, folder = 'general' }) {
+export function ImageUploader({ label = 'Image', value, onChange, folder = 'general', uploadUrl = '/api/admin/media/upload', onBusyChange }) {
   const toast = useToast()
   const [uploading, setUploading] = useState(false)
 
   async function handleFile(file) {
-    if (!file) return
+    if (!file || uploading) return
     if (!['image/jpeg', 'image/png', 'image/webp', 'image/svg+xml'].includes(file.type)) {
       toast.push('Allowed formats: JPEG, PNG, WebP, SVG.', 'error')
       return
@@ -156,6 +156,7 @@ export function ImageUploader({ label = 'Image', value, onChange, folder = 'gene
       return
     }
     setUploading(true)
+    onBusyChange?.(true)
     try {
       const dataBase64 = await new Promise((resolve, reject) => {
         const reader = new FileReader()
@@ -163,7 +164,7 @@ export function ImageUploader({ label = 'Image', value, onChange, folder = 'gene
         reader.onerror = reject
         reader.readAsDataURL(file)
       })
-      const res = await apiRequest('/api/admin/media/upload', {
+      const res = await apiRequest(uploadUrl, {
         method: 'POST',
         body: { filename: file.name, contentType: file.type, dataBase64, folder },
       })
@@ -173,6 +174,7 @@ export function ImageUploader({ label = 'Image', value, onChange, folder = 'gene
       toast.push(err.message || 'Upload failed.', 'error')
     } finally {
       setUploading(false)
+      onBusyChange?.(false)
     }
   }
 
@@ -198,7 +200,11 @@ export function ImageUploader({ label = 'Image', value, onChange, folder = 'gene
           <input
             type="file"
             accept="image/jpeg,image/png,image/webp,image/svg+xml"
-            onChange={(e) => handleFile(e.target.files?.[0])}
+            onChange={(e) => {
+              const file = e.target.files?.[0]
+              e.target.value = ''
+              handleFile(file)
+            }}
             style={{ fontSize: 12, padding: 0, border: 0, background: 'transparent', minHeight: 'auto' }}
           />
           <div style={{ fontSize: 11, color: '#758a82', marginTop: 2 }}>

@@ -1,5 +1,16 @@
 # SOREĽ Production Deployment, Security, Backup & Operations Guide
 
+## Free Render testing deployment
+
+The `render-testing` branch includes a Render Blueprint for a single Free web service. It serves the production build, customer pages, admin portal, and Node API on one HTTPS origin.
+
+1. In Render, create a Blueprint from the SOREL repository, select the `render-testing` branch and use `render.yaml`. Review the Free instance selection.
+2. Enter the staging project's `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, and existing `IMEI_HASH_SALT` in Render's environment form. The API reads the same project URL as the frontend.
+3. For a fresh staging database, complete the migration, storage, and admin setup below. In Supabase Auth, set the Site URL and allowed redirects to match the assigned Render HTTPS address. Configure email delivery before inviting external testers.
+4. Open `/login` as a customer and `/admin` as an authorized staff member. Verify a test booking appears for the customer and in the admin dashboard. Check that a customer cannot open another customer's order or load the admin dashboard data.
+
+Render Free can sleep after 15 minutes idle. The first tester to open the site may wait for the service to start. The testing server sends a noindex header on all pages.
+
 ## 1. Environments & Secret Separation
 Maintain separate Supabase projects for **Staging** and **Production**.
 
