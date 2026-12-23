@@ -306,7 +306,7 @@ export async function handlePublicAndCustomerRoutes(req, res, pathname, searchPa
     }
     try {
       const admin = getAdminClient()
-      const { error } = await admin.from('states').select('id').limit(1)
+      const { error } = await admin.from('states').select('id').limit(1).abortSignal(AbortSignal.timeout(3000))
       if (error) {
         return fail(res, 'Database is not reachable or schema is not initialized.', 503, {
           service: 'SOREĽ Platform API',

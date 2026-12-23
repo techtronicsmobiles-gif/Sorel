@@ -5,6 +5,7 @@ import {
   fail,
   logServerEvent,
   PayloadTooLargeError,
+  sendJson,
 } from './_lib/server.js'
 
 export default async function handler(req, res) {
@@ -24,6 +25,22 @@ export default async function handler(req, res) {
   const pathname = url.pathname
 
   try {
+    if (req.method === 'GET' && (pathname === '/' || pathname === '/health')) {
+      const environment = ['production', 'development', 'test'].includes(process.env.NODE_ENV)
+        ? process.env.NODE_ENV
+        : 'development'
+      return sendJson(res, 200, {
+        ok: true,
+        service: 'SOREĽ API',
+        status: 'operational',
+        environment,
+        version: '1.0.0',
+        health: '/health',
+      })
+    }
+    if (req.method === 'GET' && pathname === '/health/ready') {
+      return await handlePublicAndCustomerRoutes(req, res, '/api/health', url.searchParams)
+    }
     if (pathname.startsWith('/api/admin/')) {
       const handled = await handleAdminRoutes(req, res, pathname, url.searchParams)
       if (handled !== false) return

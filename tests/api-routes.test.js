@@ -23,6 +23,30 @@ function invokeApi({ method = 'GET', url = '/api/health', headers = {}, body = u
 }
 
 describe('SOREĽ Vercel Serverless API Security & Health', () => {
+  it.each(['/', '/health'])('GET %s returns lightweight service metadata', async (url) => {
+    const res = await invokeApi({ url })
+    expect(res.status).toBe(200)
+    expect(res.body).toMatchObject({ ok: true, service: 'SOREĽ API', status: 'operational', health: '/health', version: '1.0.0' })
+    expect(['production', 'development', 'test']).toContain(res.body.environment)
+  })
+
+  it('GET /health/ready reports dependency readiness', async () => {
+    const res = await invokeApi({ url: '/health/ready' })
+    expect([200, 503]).toContain(res.status)
+    expect(res.body.ok).toBe(res.status === 200)
+  })
+
+  it('unknown public API routes return JSON 404', async () => {
+    const res = await invokeApi({ url: '/api/does-not-exist' })
+    expect(res.status).toBe(404)
+    expect(res.body.ok).toBe(false)
+  })
+
+  it('customer bookings reject unauthenticated requests', async () => {
+    const res = await invokeApi({ url: '/api/bookings' })
+    expect([401, 503]).toContain(res.status)
+    expect(res.body.ok).toBe(false)
+  })
   it('GET /api/health executes a real DB check and returns 200 (healthy) or 503 (unavailable)', async () => {
     const res = await invokeApi({ method: 'GET', url: '/api/health' })
     expect([200, 503]).toContain(res.status)

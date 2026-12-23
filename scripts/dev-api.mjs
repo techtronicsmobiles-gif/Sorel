@@ -20,7 +20,7 @@ async function dispatch(req, res) {
   if (!serveBuild) return handler(req, res)
   res.setHeader('X-Robots-Tag', 'noindex, nofollow')
   const pathname = new URL(req.url, 'http://localhost').pathname
-  if (pathname === '/api' || pathname.startsWith('/api/')) return handler(req, res)
+  if (pathname === '/api' || pathname.startsWith('/api/') || pathname === '/health' || pathname === '/health/ready') return handler(req, res)
   if (!['GET', 'HEAD'].includes(req.method)) {
     res.writeHead(405, { Allow: 'GET, HEAD' })
     return res.end()
