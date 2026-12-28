@@ -67,17 +67,6 @@ function Catalogue({ brand, brands, models }) {
 
   return (
     <div className="wrap page ev-flow">
-      <nav className="ev-breadcrumb" aria-label="Breadcrumb">
-        <Link to="/">Home</Link>
-        <span>›</span>
-        <Link to="/sell">Sell Old Mobile Phone</Link>
-        {brand && (
-          <>
-            <span>›</span>
-            <span>Sell Old {brand.name}</span>
-          </>
-        )}
-      </nav>
       <div className="ev-catalogue-head">
         <h1>
           {brand

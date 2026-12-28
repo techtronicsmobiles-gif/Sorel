@@ -1,3 +1,4 @@
+import { bannerUrl } from '../../lib/bannerUrl'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Download, MessageSquare, Plus, RefreshCw } from 'lucide-react'
@@ -348,7 +349,7 @@ export function RolesView() {
 }
 
 // WEBSITE MANAGEMENT: Banners, FAQs, Support, Settings
-const emptyBanner = { title: '', subtitle: '', image_url: '', cta_label: 'Sell Now', cta_href: '/sell', display_order: 100 }
+const emptyBanner = { title: '', subtitle: '', image_url: '', banner_href: '/sell', cta_label: '', cta_href: '', secondary_cta_label: '', secondary_cta_href: '', display_order: 100 }
 
 export function BannersView() {
   const toast = useToast()
@@ -371,11 +372,19 @@ export function BannersView() {
   async function save(event) {
     event.preventDefault()
     if (busy) return
+    const payload = { ...form, title: form.title.trim(), display_order: Number(form.display_order) }
+    for (const key of ['image_url', 'banner_href', 'cta_href', 'secondary_cta_href']) {
+      payload[key] = bannerUrl(form[key])
+      if (form[key].trim() && !payload[key]) {
+        toast.push('Enter a valid website path or HTTP(S) URL.', 'error')
+        return
+      }
+    }
     setSaving(true)
     try {
       await apiRequest('/api/admin/cms', {
         method: editing ? 'PATCH' : 'POST',
-        body: { resource: 'banners', id: editing, payload: { ...form, display_order: Number(form.display_order) } },
+        body: { resource: 'banners', id: editing, payload },
       })
       toast.push(editing ? 'Banner updated.' : 'Banner added.')
       selectBanner(null)
@@ -400,12 +409,19 @@ export function BannersView() {
       <div className="sa-card"><form onSubmit={save}>
         <fieldset disabled={saving} className="sa-form-grid">
           <legend>{editing ? 'Edit banner' : 'New banner'}</legend>
-          <label className="sa-field">Title<input className="sa-input" required value={form.title} onChange={e => field('title', e.target.value)} /></label>
+          <label className="sa-field">Title (optional)<input className="sa-input" value={form.title} onChange={e => field('title', e.target.value)} /></label>
           <label className="sa-field">Subtitle<input className="sa-input" value={form.subtitle} onChange={e => field('subtitle', e.target.value)} /></label>
-          <ImageUploader label="Banner image" uploadUrl="/api/admin/banners/upload" value={form.image_url} onChange={url => field('image_url', url)} onBusyChange={setUploading} />
+          <label className="sa-field">Image URL or site path<input className="sa-input" disabled={uploading} placeholder="/images/summer-offer.webp" value={form.image_url} onChange={e => field('image_url', e.target.value)} /></label>
+          <ImageUploader label="Upload banner image" uploadUrl="/api/admin/banners/upload" value={bannerUrl(form.image_url)} onChange={url => field('image_url', url)} onBusyChange={setUploading} />
           <label className="sa-field">Display order<input className="sa-input" type="number" required step="1" value={form.display_order} onChange={e => field('display_order', e.target.value)} /></label>
-          <label className="sa-field">Button text<input className="sa-input" value={form.cta_label} onChange={e => field('cta_label', e.target.value)} /></label>
-          <label className="sa-field">CTA Link<input className="sa-input" value={form.cta_href} onChange={e => field('cta_href', e.target.value)} /></label>
+          <label className="sa-field">Banner destination<input className="sa-input" placeholder="/sell or https://..." value={form.banner_href} onChange={e => field('banner_href', e.target.value)} /></label>
+          {[['cta_label', 'cta_href'], ['secondary_cta_label', 'secondary_cta_href']].map(([labelKey, linkKey], index) => (
+            <fieldset key={labelKey} className="banner-action-fields">
+              <legend>Button {index + 1} (optional)</legend>
+              <label className="sa-field">Text<input className="sa-input" required={Boolean(form[linkKey].trim())} value={form[labelKey]} onChange={e => field(labelKey, e.target.value)} /></label>
+              <label className="sa-field">Destination<input className="sa-input" required={Boolean(form[labelKey].trim())} placeholder="/sell" value={form[linkKey]} onChange={e => field(linkKey, e.target.value)} /></label>
+            </fieldset>
+          ))}
           <button type="submit" disabled={busy} className="sa-btn">{editing ? 'Save changes' : 'Add Banner'}</button>
           {editing && <button type="button" disabled={busy} className="sa-btn sa-btn-secondary" onClick={() => selectBanner(null)}>Cancel</button>}
         </fieldset>
@@ -418,7 +434,7 @@ export function BannersView() {
             <tbody>
               {!rows?.length && <tr><td colSpan={5}><EmptyView title="No banners configured" /></td></tr>}
               {rows?.map(b => <tr key={b.id}>
-                <td><strong>{b.title}</strong></td><td>{b.placement}</td><td>{b.display_order}</td>
+                <td><strong>{b.title?.trim() || b.banner_href || 'Untitled banner'}</strong></td><td>{b.placement}</td><td>{b.display_order}</td>
                 <td><span className={b.is_active ? 'sa-badge success' : 'sa-badge neutral'}>{b.is_active ? 'Active' : 'Hidden'}</span></td>
                 <td><button type="button" disabled={busy} className="sa-btn sa-btn-secondary sa-btn-sm" onClick={() => selectBanner(b)}>Edit</button>
                   <button type="button" disabled={busy} className="sa-btn sa-btn-secondary sa-btn-sm" onClick={() => toggleBanner(b)}>{b.is_active ? 'Hide' : 'Show'}</button></td>

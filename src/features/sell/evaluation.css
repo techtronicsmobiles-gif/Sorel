@@ -15,14 +15,6 @@
   color: var(--ev-muted);
   font-size: 14px;
 }
-.ev-breadcrumb {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 10px;
-  color: #52605c;
-  font-size: 13px;
-  margin-bottom: 24px;
-}
 .ev-catalogue-head {
   display: flex;
   align-items: center;

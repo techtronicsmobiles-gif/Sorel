@@ -1,7 +1,8 @@
 import { Suspense, useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
-import { MapPin, Menu, UserRound, X } from 'lucide-react'
+import { Menu, UserRound, X } from 'lucide-react'
 import Brand from './Brand'
+import CityPicker from './CityPicker'
 import MobileNavigation from './MobileNavigation'
 import { Loading } from './UI'
 import { brandName, brandDescription } from '../brand'
@@ -11,7 +12,6 @@ import { applyDocumentSeo, getRouteSeo } from '../lib/seo'
 
 const nav = [
   ['/', 'Home'],
-  ['/sell', 'Sell Phone'],
   ['/#how-it-works', 'How it works'],
   ['/track', 'Track order'],
   ['/contact', 'Contact'],
@@ -78,6 +78,7 @@ export default function Layout() {
           <Link to="/" aria-label={brandName + ' home'} onClick={close}>
             <Brand />
           </Link>
+          <CityPicker />
           <nav
             id="main-nav"
             className={open ? 'nav open' : 'nav'}
@@ -98,25 +99,23 @@ export default function Layout() {
                 {label}
               </NavLink>
             ))}
-            <Link className="button nav-sell-mobile" to="/sell" onClick={close}>
-              Sell your phone
-            </Link>
-          </nav>
-          <div className="nav-actions">
-            <span className="region">
-              <MapPin size={16} aria-hidden="true" />
-              Tamil Nadu
-            </span>
-            <Link
-              to={signedIn ? '/account' : '/login'}
-              className="login"
-              onClick={close}
-            >
+            <Link className="nav-account-mobile" to={signedIn ? '/account' : '/login'} onClick={close}>
               <UserRound size={17} aria-hidden="true" />
               {signedIn ? 'Account' : 'Login'}
             </Link>
+          </nav>
+          <div className="nav-actions">
+            <Link
+              to={signedIn ? '/account' : '/login'}
+              className="login"
+              aria-label={signedIn ? 'Account' : 'Login'}
+              onClick={close}
+            >
+              <UserRound size={17} aria-hidden="true" />
+              <span>{signedIn ? 'Account' : 'Login'}</span>
+            </Link>
             <Link className="button header-sell" to="/sell" onClick={close}>
-              Sell your phone
+              Sell Phone
             </Link>
             <button
               type="button"

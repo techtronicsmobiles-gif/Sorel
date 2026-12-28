@@ -1,0 +1,32 @@
+﻿.orders-page { max-width: 1080px; }
+.tracking-intro {
+  display: grid;
+  grid-template-columns: minmax(0,.85fr) minmax(0,1.15fr);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  overflow: hidden;
+  margin-block: 10px 24px;
+  box-shadow: 0 10px 32px #073b310b;
+}
+.tracking-heading, .orders-page .track-form { padding: clamp(24px, 4vw, 48px); }
+.tracking-heading { background: var(--deep); color: white; display: grid; align-content: center; justify-items: start; gap: 12px; }
+.tracking-heading:only-child { grid-column: 1 / -1; }
+.tracking-heading svg { color: #b1f4ce; }
+.tracking-heading h1 { font-size: clamp(2rem, 4vw, 3.2rem); }
+.tracking-heading p { color: #d6e9e0; }
+.tracking-heading a { margin-top: 8px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.orders-page .track-form { grid-template-columns: minmax(0,1fr); border: 0; margin: 0; gap: 16px; }
+.orders-page .track-form h2 { font-size: 1.4rem; color: var(--deep); }
+.orders-page .track-form .full { padding-top: 12px; border-top: 1px solid var(--line); font-size: .88rem; }
+.tracking-result .inline-label { background: var(--soft); border-radius: 20px; padding: 6px 12px; margin-bottom: 10px; }
+.tracking-result .timeline li { min-height: 54px; }
+.tracking-result .timeline [aria-current="step"] span { box-shadow: 0 0 0 4px #ccebdd; }
+.orders-page .device-summary { overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: no-preference) {
+  .tracking-result { animation: customer-enter .25s ease-out; }
+}
+@media (max-width: 720px) {
+  .tracking-intro { grid-template-columns: minmax(0,1fr); margin-top: 0; border-radius: 16px; }
+  .tracking-heading { gap: 8px; }
+  .tracking-heading, .orders-page .track-form { padding: 20px; }
+}

@@ -1,0 +1,74 @@
+﻿.access-page { max-width: 1000px; padding-block: clamp(22px, 6vw, 80px); }
+.access-card {
+  display: grid;
+  grid-template-columns: .86fr 1.14fr;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  box-shadow: 0 16px 54px #103e2b0e;
+}
+.access-photo {
+  display: flex;
+  align-items: flex-end;
+  min-height: 465px;
+  padding: clamp(24px, 3vw, 42px);
+  background: linear-gradient(0deg, #042c24 3%, #052d2350 60%, transparent), url('/resale-studio.webp') 74% center / cover;
+  color: white;
+}
+.access-photo h2 { font-size: clamp(2rem, 3.4vw, 3rem); }
+.access-photo p { color: #ddf2e8; max-width: 27ch; margin-top: 10px; }
+.access-form { min-width: 0; align-self: center; padding: clamp(26px, 4vw, 58px); }
+.access-form h1 { font-size: clamp(2rem, 3.5vw, 2.7rem); color: var(--deep); }
+.access-form > p { margin-top: 8px; }
+.access-methods { display: flex; margin-top: 24px; background: var(--soft); padding: 4px; border-radius: 12px; }
+.access-methods button { flex: 1; min-height: 42px; font-size: .92rem; border-radius: 9px; color: var(--muted); }
+.access-methods button[aria-pressed="true"] { background: white; color: var(--deep); font-weight: 650; box-shadow: 0 1px 5px #103e2b25; }
+.access-form form { margin-top: 22px; display: grid; gap: 17px; }
+.access-form .button { width: 100%; margin-top: 4px; }
+.access-form .notice, .access-form .error { margin: 0; }
+.password-label, .account-section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.password-label { margin-bottom: .45rem; }
+.password-label button, .access-links button, .account-section-head a { color: var(--green); font-weight: 650; font-size: .88rem; }
+.password-input { position: relative; }
+.password-input input:not([type='radio']) { padding-right: 48px; }
+.password-input button { position: absolute; inset: 0 0 0 auto; width: 44px; display: grid; place-items: center; color: var(--muted); }
+.access-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 24px; border-top: 1px solid var(--line); padding-top: 18px; font-size: .9rem; color: var(--muted); }
+.access-links button:hover, .password-label button:hover { text-decoration: underline; }
+.account-page { max-width: 1120px; }
+.account-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 18px;
+  background: var(--deep);
+  border-radius: 18px;
+  padding: clamp(20px, 3.4vw, 40px);
+  color: white;
+  margin-bottom: 20px;
+}
+.account-heading small { display: block; font-weight: 600; color: #b7e4cf; margin-bottom: 6px; }
+.account-heading h1 { font-size: clamp(2rem, 4vw, 3rem); }
+.account-identity { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.account-identity div { display: grid; overflow-wrap: anywhere; }
+.account-identity div span { color: #d2e9dc; font-size: .88rem; }
+.account-avatar { display: grid; place-items: center; width: 42px; height: 42px; flex: none; border-radius: 50%; background: #c7ecd7; color: var(--deep); font-weight: 700; }
+.account-page .side-nav { background: var(--soft); }
+.account-page .side-nav a.active { background: white; box-shadow: 0 1px 5px #103e2b18; }
+.account-page .side-nav a:hover, .account-page .side-nav button:hover { color: var(--green); }
+.account-section-head { margin-bottom: 16px; }
+.account-section-head a { display: inline-flex; align-items: center; gap: 5px; }
+.account-page .panel { border-radius: 16px; overflow-wrap: anywhere; }
+.account-page .state { border-radius: 12px; background: var(--soft); padding: 24px 16px; }
+.account-page .order-row:hover:is(a) { background: var(--soft); }
+@media (max-width: 720px) {
+  .access-card { grid-template-columns: 1fr; }
+  .access-photo { min-height: 110px; padding: 18px 24px; background-position: center, right 45%; }
+  .access-photo h2 { font-size: 1.4rem; }
+  .access-photo p { font-size: .86rem; margin-top: 4px; }
+  .access-form { padding: 24px 20px; }
+  .account-page .dashboard { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+  .account-page .side-nav { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 2px; }
+  .account-page .side-nav a, .account-page .side-nav button { white-space: normal; padding: 8px; }
+  .account-page .order-row { align-items: flex-start; flex-wrap: wrap; }
+}

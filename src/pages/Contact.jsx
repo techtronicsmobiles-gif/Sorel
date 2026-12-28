@@ -1,10 +1,10 @@
-import { useState } from 'react'
+﻿import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { MapPin } from 'lucide-react'
+import { ArrowRight, Headphones, Mail, MapPin, MessageSquare, PackageSearch, Phone } from 'lucide-react'
 import { checkPincodeServiceability } from '../services/locations'
 import { useCatalogue } from '../services/catalogue'
 import { useAuth } from '../services/auth'
-import { brandName } from '../brand'
+import './support.css'
 
 export default function Contact() {
   const [pin, setPin] = useState('')
@@ -12,85 +12,71 @@ export default function Contact() {
   const [checking, setChecking] = useState(false)
   const { settings } = useCatalogue()
   const { user } = useAuth()
+  const email = settings.support_email || 'support@sorel.in'
+  const phone = settings.support_phone
 
-  async function onCheck(e) {
-    e.preventDefault()
+  async function onCheck(event) {
+    event.preventDefault()
+    if (checking) return
     setChecking(true)
     setResult('')
     try {
-      const res = await checkPincodeServiceability(pin.trim())
-      if (res?.serviceable && res.pincodeRecord) {
-        const area = res.pincodeRecord
-        setResult(
-          `Doorstep pickup is available in ${area.area_name || area.cities?.name} (${area.cities?.name}, ${area.districts?.name}).`
-        )
-      } else {
-        setResult('This PIN code is currently outside our active doorstep pickup coverage.')
-      }
-    } catch (err) {
-      setResult(err?.message || 'Unable to verify PIN code right now.')
+      const response = await checkPincodeServiceability(pin)
+      const area = response?.pincodeRecord
+      const location = [...new Set([area?.area_name, area?.cities?.name, area?.districts?.name].filter(Boolean))].join(', ')
+      setResult(response?.serviceable
+        ? 'Pickup is available in ' + (location || pin) + '.'
+        : 'Doorstep pickup is currently unavailable for ' + pin + '.')
+    } catch (error) {
+      setResult(error?.message || 'We could not check this PIN code. Please try again.')
     } finally {
       setChecking(false)
     }
   }
 
   return (
-    <div className="wrap page">
-      <div className="page-head">
-        <small>{brandName} · Support</small>
-        <h1>Contact &amp; pickup support</h1>
-        <p>
-          Verify live doorstep pickup availability or reach our support team for your booking.
-        </p>
-      </div>
-      <div className="two-up">
-        <section className="panel">
-          <MapPin className="green" />
-          <h2>Check your PIN code</h2>
-          <p>Enter your 6-digit PIN code to verify live SOREĽ doorstep pickup coverage.</p>
+    <div className="wrap page support-page">
+      <header className="support-heading">
+        <Headphones size={26} aria-hidden="true" />
+        <h1>Customer support</h1>
+        <p>Get help with your booking or check where we collect phones.</p>
+      </header>
+
+      <div className="support-grid">
+        <section className="support-card">
+          <h2>Booking help</h2>
+          <Link className="support-action" to="/track">
+            <PackageSearch aria-hidden="true" />
+            <span><strong>Track an order</strong><small>Check your pickup status and latest offer.</small></span>
+            <ArrowRight size={18} aria-hidden="true" />
+          </Link>
+          <Link className="support-action" to={user ? '/account/support' : '/login?next=/account/support'}>
+            <MessageSquare aria-hidden="true" />
+            <span><strong>Open a support ticket</strong><small>{user ? 'Message the team and follow your replies.' : 'Sign in to message the team about your booking.'}</small></span>
+            <ArrowRight size={18} aria-hidden="true" />
+          </Link>
+        </section>
+        <section className="support-card pickup-check">
+          <MapPin size={24} aria-hidden="true" />
+          <h2>Check pickup coverage</h2>
           <form onSubmit={onCheck}>
-            <label>
-              PIN code
-              <input
-                required
-                inputMode="numeric"
-                pattern="[0-9]{6}"
-                maxLength={6}
-                value={pin}
-                onChange={(e) => {
-                  setPin(e.target.value.replace(/\D/g, '').slice(0, 6))
-                  setResult('')
-                }}
-              />
-            </label>
-            <button className="button" disabled={checking}>
-              {checking ? 'Checking...' : 'Check availability'}
-            </button>
-            <p role="status">{result}</p>
+            <label htmlFor="support-pin">Enter your 6-digit PIN code</label>
+            <div className="support-pin-row">
+              <input id="support-pin" required inputMode="numeric" pattern="[0-9]{6}" maxLength={6}
+                autoComplete="postal-code" placeholder="e.g. 629001" value={pin} readOnly={checking}
+                onChange={event => { setPin(event.target.value.replace(/\D/g, '')); setResult('') }} />
+              <button className="button" disabled={checking}>{checking ? 'Checking...' : 'Check availability'}</button>
+            </div>
+            <p className="support-result" role="status">{result}</p>
           </form>
         </section>
-        <section className="panel">
-          <h2>Booking help &amp; support</h2>
-          <p>
-            Track pickup status, review your final offer, reschedule before collection, or open a support ticket.
-          </p>
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            <Link className="button secondary" to="/track">
-              Track an order
-            </Link>
-            <Link className="button" to={user ? '/account/support' : '/login?next=/account/support'}>
-              Open support ticket
-            </Link>
-          </div>
-          <hr />
-          <h3>Support desk</h3>
-          <p>
-            Email: <strong>{settings.support_email || 'support@sorel.in'}</strong>
-            <br />
-            Phone: <strong>{settings.support_phone || '+91-4652-000000'}</strong>
-          </p>
-        </section>
       </div>
+
+      <section className="support-desk">
+        <h2>Contact the team</h2>
+        <a href={'mailto:' + email}><Mail size={18} aria-hidden="true" />{email}</a>
+        {phone && <a href={'tel:' + phone.replace(/[^+0-9]/g, '')}><Phone size={18} aria-hidden="true" />{phone}</a>}
+      </section>
     </div>
   )
 }

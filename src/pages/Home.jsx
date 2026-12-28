@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import {
+  ArrowRight,
   BadgeIndianRupee,
   CalendarCheck2,
   Check,
@@ -22,9 +23,9 @@ import { useServiceAreas } from '../services/locations'
 import { brandName } from '../brand'
 
 const features = [
-  [BadgeIndianRupee, 'Transparent pricing', 'See every adjustment'],
-  [Truck, 'Doorstep pickup', 'Choose a convenient slot'],
-  [ShieldCheck, 'Verified handover', 'Review your final offer'],
+  [BadgeIndianRupee, 'Clear pricing', 'See every adjustment'],
+  [Truck, 'Doorstep pickup', 'Pick a time slot'],
+  [ShieldCheck, 'Offer approval', 'Review before you sell'],
 ]
 
 const steps = [
@@ -122,19 +123,33 @@ export default function Home() {
           </div>
         ))}
       </div>
-      <section className="home-section">
+      <section className="home-section brand-section">
         <div className="section-title">
           <div>
             <h2>Sell by brand</h2>
-            <p>Choose your phone brand to get started.</p>
           </div>
           <Link className="text-link" to="/sell">
-            View all brands
+            All brands <ArrowRight size={16} />
           </Link>
         </div>
         <div className="brand-grid home-brands">
           {brands.slice(0, 6).map((brand) => (
             <BrandCard key={brand.id} brand={brand} />
+          ))}
+        </div>
+      </section>
+      <section className="home-section">
+        <div className="section-title">
+          <div>
+            <h2>Popular phones</h2>
+          </div>
+          <Link className="text-link" to="/sell">
+            Browse all <ArrowRight size={16} />
+          </Link>
+        </div>
+        <div className="model-grid">
+          {popularModels.slice(0, 4).map((model) => (
+            <ModelCard key={model.id} model={model} />
           ))}
         </div>
       </section>
@@ -155,22 +170,6 @@ export default function Home() {
               <h3>{title}</h3>
               <p>{text}</p>
             </article>
-          ))}
-        </div>
-      </section>
-      <section className="home-section">
-        <div className="section-title">
-          <div>
-            <h2>Popular phones to sell</h2>
-            <p>Go straight to your model.</p>
-          </div>
-          <Link className="text-link" to="/sell">
-            Browse phones
-          </Link>
-        </div>
-        <div className="model-grid">
-          {popularModels.slice(0, 4).map((model) => (
-            <ModelCard key={model.id} model={model} />
           ))}
         </div>
       </section>

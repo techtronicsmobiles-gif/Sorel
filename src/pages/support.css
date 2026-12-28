@@ -1,0 +1,39 @@
+﻿.support-page { max-width: 1080px; }
+.support-heading {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  padding: clamp(24px, 4vw, 48px);
+  background: var(--deep);
+  color: white;
+  border-radius: 20px;
+}
+.support-heading svg { color: #b1f4ce; }
+.support-heading h1 { font-size: clamp(2rem, 4vw, 3rem); }
+.support-heading p { color: #dcebe4; }
+.support-grid { display: grid; grid-template-columns: 1.05fr 1fr; gap: 16px; margin-block: 18px; }
+.support-card { min-width: 0; padding: clamp(18px, 2.7vw, 32px); border: 1px solid var(--line); border-radius: 16px; }
+.support-page h2 { font-size: clamp(1.2rem, 2vw, 1.45rem); color: var(--deep); }
+.support-action { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 14px; padding: 16px 0; color: var(--green); }
+.support-action:first-of-type { margin-top: 7px; border-bottom: 1px solid var(--line); }
+.support-action:last-child { padding-bottom: 0; }
+.support-action strong, .support-action small { display: block; }
+.support-action strong { color: var(--deep); }
+.support-action small { color: var(--muted); margin-top: 4px; line-height: 1.5; }
+.support-action:hover strong, .support-desk a:hover { text-decoration: underline; }
+.pickup-check { background: var(--soft); }
+.pickup-check > svg { color: var(--green); margin-bottom: 10px; }
+.pickup-check label { margin: 16px 0 6px; }
+.support-pin-row { display: flex; gap: 8px; }
+.support-pin-row input { min-width: 0; }
+.support-pin-row button { flex: none; }
+.support-result:not(:empty) { margin-top: 16px; color: var(--deep); }
+.support-desk { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 24px; padding: 16px 4px; }
+.support-desk a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--green); overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .support-grid { grid-template-columns: 1fr; gap: 12px; }
+  .support-desk { align-items: flex-start; flex-direction: column; gap: 2px; }
+}
+@media (max-width: 410px) {
+  .support-pin-row { flex-direction: column; }
+}

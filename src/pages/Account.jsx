@@ -7,8 +7,8 @@ import {
   useParams,
   useSearchParams,
 } from 'react-router-dom'
-import { LogOut, Plus, ShieldCheck, Trash2 } from 'lucide-react'
-import Brand from '../components/Brand'
+import { ArrowRight, CreditCard, Eye, EyeOff, Headphones, LayoutGrid, LogOut, MapPin, Package, Plus, Trash2, UserRound } from 'lucide-react'
+import './account.css'
 import { EmptyState } from '../components/UI'
 import {
   refreshAuthMe,
@@ -25,7 +25,6 @@ import { apiRequest } from '../services/api'
 import { useServiceAreas } from '../services/locations'
 import { money } from '../services/valuation'
 import { ORDER_STATUS_META } from '../lib/order-state-machine'
-import { brandName } from '../brand'
 
 function Login() {
   const navigate = useNavigate()
@@ -36,6 +35,7 @@ function Login() {
   const [mode, setMode] = useState(initialMode) // signin | signup | otp | forgot | update-password
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [fullName, setFullName] = useState('')
   const [phone, setPhone] = useState('')
   const [otpCode, setOtpCode] = useState('')
@@ -98,59 +98,40 @@ function Login() {
     }
   }
 
+  function switchMode(value) {
+    setMode(value)
+    setError('')
+    setInfo('')
+    setOtpSent(false)
+    setOtpCode('')
+    setPassword('')
+    setShowPassword(false)
+  }
+
+  const headings = {
+    signin: 'Welcome back', signup: 'Create your account', otp: otpSent ? 'Check your inbox' : 'Welcome back',
+    forgot: 'Reset your password', 'update-password': 'Choose a new password',
+  }
+
   return (
-    <div className="wrap page auth">
-      <section className="panel">
-        <Brand />
-        <h1>
-          {mode === 'signup'
-            ? 'Create your account'
-            : mode === 'otp'
-              ? 'Sign in with email code'
-              : mode === 'forgot'
-                ? 'Reset password'
-                : mode === 'update-password'
-                  ? 'Choose a new password'
-                  : 'Welcome back'}
-        </h1>
-        <p>
-          {mode === 'signup'
-            ? 'Track pickups, review final inspection offers, and manage payments securely.'
-            : mode === 'forgot'
-              ? 'Enter your account email and we will send a secure password recovery link.'
-              : 'Sign in to access your SOREĽ bookings, final offers, and support tickets.'}
-        </p>
-
-        <div className="notice">
-          <ShieldCheck size={20} />
-          <span>Protected by Supabase Auth. Only you can view or approve offers on your bookings.</span>
-        </div>
-
-        {mode !== 'update-password' && (
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 14 }}>
-            {[
-              ['signin', 'Sign in'],
-              ['signup', 'Create account'],
-              ['otp', 'Email code'],
-            ].map(([m, label]) => (
-              <button
-                key={m}
-                type="button"
-                className={mode === m ? 'button' : 'button secondary'}
-                style={{ padding: '7px 12px', fontSize: 13 }}
-                onClick={() => {
-                  setMode(m)
-                  setError('')
-                  setInfo('')
-                  setOtpSent(false)
-                }}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        )}
-
+    <div className="wrap page access-page">
+      <div className="access-card">
+        <aside className="access-photo">
+          <div><h2>Your account</h2><p>Track pickups, review offers and follow your payments.</p></div>
+        </aside>
+        <section className="access-form">
+          <h1>{headings[mode]}</h1>
+          {(mode === 'signin' || (mode === 'otp' && !otpSent)) && (
+            <div className="access-methods" aria-label="Sign-in method" role="group">
+              {[['signin', 'Password'], ['otp', 'Email code']].map(([value, label]) => (
+                <button type="button" key={value} disabled={loading} aria-pressed={mode === value}
+                  onClick={() => { if (mode !== value) switchMode(value) }}>{label}</button>
+              ))}
+            </div>
+          )}
+          {mode === 'forgot' && <p>Enter your email to receive a password reset link.</p>}
+          {mode === 'signup' && <p>Use your contact details so we can reach you about pickups.</p>}
+          {mode === 'update-password' && <p>Use at least 8 characters.</p>}
         <form onSubmit={onSubmit}>
           {mode === 'signup' && (
             <>
@@ -158,6 +139,7 @@ function Login() {
                 Full name
                 <input
                   required
+                  autoComplete="name"
                   minLength={2}
                   maxLength={120}
                   value={fullName}
@@ -168,6 +150,7 @@ function Login() {
                 Mobile number (10 digits)
                 <input
                   required
+                  autoComplete="tel-national"
                   type="tel"
                   inputMode="numeric"
                   pattern="[6-9][0-9]{9}"
@@ -183,7 +166,7 @@ function Login() {
             <label>
               Email address
               <input
-                autoFocus
+                readOnly={loading || (mode === 'otp' && otpSent)}
                 required
                 type="email"
                 autoComplete="email"
@@ -194,17 +177,22 @@ function Login() {
           )}
 
           {(mode === 'signin' || mode === 'signup' || mode === 'update-password') && (
-            <label>
-              {mode === 'update-password' ? 'New password' : 'Password'}
-              <input
-                required
-                type="password"
-                minLength={8}
-                autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </label>
+            <div className="password-field">
+              <div className="password-label">
+                <label htmlFor="account-password">{mode === 'update-password' ? 'New password' : 'Password'}</label>
+                {mode === 'signin' && <button type="button" disabled={loading} onClick={() => switchMode('forgot')}>Forgot password?</button>}
+              </div>
+              <div className="password-input">
+                <input id="account-password" required type={showPassword ? 'text' : 'password'}
+                  minLength={mode === 'signin' ? undefined : 8}
+                  autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
+                  value={password} onChange={(e) => setPassword(e.target.value)} />
+                <button type="button" aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  onClick={() => setShowPassword(!showPassword)}>
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
+            </div>
           )}
 
           {mode === 'otp' && otpSent && (
@@ -214,6 +202,8 @@ function Login() {
                 autoFocus
                 required
                 inputMode="numeric"
+                pattern="[0-9]{6}"
+                maxLength={6}
                 autoComplete="one-time-code"
                 value={otpCode}
                 onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ''))}
@@ -245,50 +235,32 @@ function Login() {
                       ? 'Save new password'
                       : otpSent
                         ? 'Verify code & sign in'
-                        : 'Email verification code'}
+                        : 'Send sign-in code'}
+            {!loading && <ArrowRight size={17} />}
           </button>
         </form>
 
-        {mode === 'signin' && (
-          <button
-            type="button"
-            className="text-link"
-            style={{ marginTop: 12 }}
-            onClick={() => {
-              setMode('forgot')
-              setError('')
-              setInfo('')
-            }}
-          >
-            Forgot password?
-          </button>
-        )}
-        {mode === 'forgot' && (
-          <button
-            type="button"
-            className="text-link"
-            style={{ marginTop: 12 }}
-            onClick={() => {
-              setMode('signin')
-              setError('')
-              setInfo('')
-            }}
-          >
-            Back to sign in
-          </button>
-        )}
-      </section>
+          {mode !== 'update-password' && (
+            <div className="access-links">
+              {mode === 'otp' && otpSent && <button type="button" disabled={loading} onClick={() => switchMode('otp')}>Change email</button>}
+              {mode === 'signin' || mode === 'otp' ? (
+                <span>New here? <button type="button" disabled={loading} onClick={() => switchMode('signup')}>Create an account</button></span>
+              ) : <button type="button" disabled={loading} onClick={() => switchMode('signin')}>Back to sign in</button>}
+            </div>
+          )}
+        </section>
+      </div>
     </div>
   )
 }
 
 const tabs = [
-  ['', 'Overview'],
-  ['orders', 'My orders'],
-  ['profile', 'Profile'],
-  ['addresses', 'Addresses'],
-  ['payments', 'Payment history'],
-  ['support', 'Support'],
+  ['', 'Overview', LayoutGrid],
+  ['orders', 'My orders', Package],
+  ['profile', 'Profile', UserRound],
+  ['addresses', 'Addresses', MapPin],
+  ['payments', 'Payment history', CreditCard],
+  ['support', 'Support', Headphones],
 ]
 
 function Dashboard({ auth, tab = '' }) {
@@ -298,6 +270,7 @@ function Dashboard({ auth, tab = '' }) {
   const [orders, setOrders] = useState([])
   const [ordersLoading, setOrdersLoading] = useState(true)
   const [addresses, setAddresses] = useState([])
+  const [sectionLoading, setSectionLoading] = useState(tab === 'addresses' || tab === 'support')
   const [tickets, setTickets] = useState([])
   const [profileForm, setProfileForm] = useState({
     full_name: auth.profile?.full_name || '',
@@ -352,10 +325,16 @@ function Dashboard({ auth, tab = '' }) {
       .catch((err) => { if (active) setError(err?.message || 'Unable to load bookings.') })
       .finally(() => { if (active) setOrdersLoading(false) })
     if (tab === 'addresses') {
-      apiRequest('/api/addresses').then((res) => { if (active) setAddresses(res || []) }).catch(() => {})
+      apiRequest('/api/addresses')
+        .then((res) => { if (active) setAddresses(res || []) })
+        .catch((err) => { if (active) setError(err?.message || 'Unable to load addresses.') })
+        .finally(() => { if (active) setSectionLoading(false) })
     }
     if (tab === 'support') {
-      apiRequest('/api/support').then((res) => { if (active) setTickets(res || []) }).catch(() => {})
+      apiRequest('/api/support')
+        .then((res) => { if (active) setTickets(res || []) })
+        .catch((err) => { if (active) setError(err?.message || 'Unable to load support.') })
+        .finally(() => { if (active) setSectionLoading(false) })
     }
     return () => { active = false }
   }, [tab])
@@ -468,17 +447,19 @@ function Dashboard({ auth, tab = '' }) {
   const addrPins = pincodes.filter((p) => p.city_id === addrForm.city_id)
 
   return (
-    <div className="wrap page">
-      <div className="page-head">
-        <small>{brandName} · Account</small>
-        <h1>{title}</h1>
-        <p>{auth.profile?.full_name || auth.user?.email} · {auth.user?.email}</p>
-      </div>
+    <div className="wrap page account-page">
+      <header className="account-heading">
+        <div><small>My account</small><h1>{title}</h1></div>
+        <div className="account-identity">
+          <span className="account-avatar" aria-hidden="true">{(auth.profile?.full_name || auth.user.email || 'U').trim().charAt(0).toUpperCase()}</span>
+          <div>{auth.profile?.full_name && <strong>{auth.profile.full_name}</strong>}<span>{auth.user.email}</span></div>
+        </div>
+      </header>
       <div className="dashboard">
         <nav className="side-nav" aria-label="Account">
-          {tabs.map(([key, label]) => (
+          {tabs.map(([key, label, Icon]) => (
             <NavLink end to={key ? '/account/' + key : '/account'} key={key}>
-              {label}
+              <Icon size={18} aria-hidden="true" />{label}
             </NavLink>
           ))}
           <button
@@ -499,7 +480,10 @@ function Dashboard({ auth, tab = '' }) {
 
           {(!tab || tab === 'orders') && (
             <>
-              <h2>{tab ? 'My orders' : 'Recent bookings'}</h2>
+              <div className="account-section-head">
+                <h2>{tab ? 'Booking history' : 'Recent bookings'}</h2>
+                {!tab && orders.length > 5 && <Link to="/account/orders">View all <ArrowRight size={15} /></Link>}
+              </div>
               {ordersLoading ? (
                 <p>Loading your bookings...</p>
               ) : orders.length ? (
@@ -571,7 +555,8 @@ function Dashboard({ auth, tab = '' }) {
             </form>
           )}
 
-          {tab === 'addresses' && (
+          {sectionLoading && <p role="status">Loading {title.toLowerCase()}...</p>}
+          {tab === 'addresses' && !sectionLoading && (
             <>
               <h2>Saved pickup addresses</h2>
               {addresses.length > 0 && (
@@ -643,7 +628,7 @@ function Dashboard({ auth, tab = '' }) {
           )}
 
           {tab === 'payments' &&
-            (payments.length ? (
+            (ordersLoading ? <p role="status">Loading payments...</p> : payments.length ? (
               payments.map((p) => (
                 <div className="order-row" key={p.id}>
                   <div>
@@ -658,11 +643,11 @@ function Dashboard({ auth, tab = '' }) {
               ))
             ) : (
               <EmptyState title="No payments yet">
-                Completed payments recorded by SOREĽ will appear here.
+                Your completed payouts will appear here.
               </EmptyState>
             ))}
 
-          {tab === 'support' && (
+          {tab === 'support' && !sectionLoading && (
             <>
               <h2>Support tickets</h2>
               <form onSubmit={createTicket} className="form-grid" style={{ marginBottom: 20 }}>
@@ -703,11 +688,11 @@ function Dashboard({ auth, tab = '' }) {
                 </button>
               </form>
 
-              {tickets.length === 0 ? (
+              {tickets.length === 0 ? (!error && (
                 <EmptyState title="No support tickets">
                   Need help with a pickup, inspection, or payout? Open a ticket above.
                 </EmptyState>
-              ) : (
+              )) : (
                 tickets.map((t) => (
                   <div key={t.id} style={{ padding: '14px 0', borderTop: '1px solid var(--line)' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>

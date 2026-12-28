@@ -1,18 +1,8 @@
-import { useEffect, useState } from 'react'
-import { ChevronLeft, ChevronRight, Smartphone } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { apiRequest } from '../services/api'
 
-function bannerLink(value) {
-  if (!value) return '/sell'
-  try {
-    const url = new URL(value, window.location.origin)
-    if (url.origin === window.location.origin) return url.pathname + url.search + url.hash
-    return ['http:', 'https:'].includes(url.protocol) ? url.href : '/sell'
-  } catch {
-    return '/sell'
-  }
-}
+import { bannerUrl } from '../lib/bannerUrl'
 
 export default function HomeBanners({ children }) {
   const [banners, setBanners] = useState([])
@@ -45,41 +35,100 @@ export default function HomeBanners({ children }) {
   }, [])
 
   const index = Math.max(0, banners.findIndex(b => b.id === selection))
+  const [paused, setPaused] = useState(false)
+  const [touching, setTouching] = useState(false)
+  const touchStart = useRef(null)
+  const suppressClick = useRef(false)
+  const multiple = banners.length > 1
+
+  useEffect(() => {
+    if (!multiple || paused || touching || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const timer = window.setInterval(() => {
+      if (!document.hidden) setSelection(banners[(index + 1) % banners.length].id)
+    }, 5500)
+    return () => window.clearInterval(timer)
+  }, [banners, index, multiple, paused, touching])
+
   function move(offset) {
     setSelection(banners[(index + offset + banners.length) % banners.length].id)
   }
 
+  function finishSwipe(event) {
+    setTouching(false)
+    const start = touchStart.current
+    touchStart.current = null
+    if (!start || !multiple) return
+    const end = event
+    suppressClick.current = Date.now() - start.time > 450
+    const distance = end.clientX - start.clientX
+    if (Math.abs(distance) > Math.max(40, Math.abs(end.clientY - start.clientY))) {
+      suppressClick.current = true
+      move(distance < 0 ? 1 : -1)
+    }
+  }
+
+  if (!banners.length) return children
+
   return (
-    <section className="home-banners" aria-label="Featured offers" aria-roledescription={banners.length > 1 ? 'carousel' : undefined}>
-      <div className="banner-fallback" aria-hidden={banners.length > 0} inert={banners.length > 0}>{children}</div>
-      {banners.map((banner, i) => {
-        const href = bannerLink(banner.cta_href)
-        return (
-          <div className="hero cms-slide" key={banner.id} inert={i !== index}
-            aria-hidden={i !== index} role="group" aria-label={`${i + 1} of ${banners.length}`}>
-            <div className="hero-copy">
-              <div className="hero-label"><span />Smartphone resale</div>
-              <h1>{banner.title}</h1>
-              {banner.subtitle && <p>{banner.subtitle}</p>}
-              <div className="hero-actions">
-                <Link className="button lime" to="/sell"><Smartphone size={18} aria-hidden="true" />
-                  {href === '/sell' && banner.cta_label ? banner.cta_label : 'Sell your phone'}
-                </Link>
-                {href !== '/sell' && <Link className="button ghost" to={href}>{banner.cta_label || 'Learn more'}</Link>}
-              </div>
-            </div>
-            <div className="banner-photo">
-              {banner.image_url && <img key={banner.image_url} src={banner.image_url} alt=""
-                onError={event => { event.currentTarget.hidden = true }} />}
-            </div>
-          </div>
-        )
-      })}
-      {banners.length > 1 && <div className="banner-controls">
-        <button type="button" aria-label="Previous banner" onClick={() => move(-1)}><ChevronLeft /></button>
-        <span aria-live="polite">{index + 1} / {banners.length}</span>
-        <button type="button" aria-label="Next banner" onClick={() => move(1)}><ChevronRight /></button>
-      </div>}
+    <section className="home-banners" aria-label="Featured offers" aria-roledescription={multiple ? 'carousel' : undefined}>
+      <div className="banner-window"
+        tabIndex={multiple ? 0 : undefined}
+        onFocus={event => setPaused(event.target.matches(':focus-visible'))}
+        onBlur={() => setPaused(false)}
+        onKeyDown={event => {
+          if (multiple && ['ArrowLeft', 'ArrowRight'].includes(event.key)) {
+            event.preventDefault()
+            move(event.key === 'ArrowRight' ? 1 : -1)
+          }
+        }}
+        onDragStart={event => event.preventDefault()}
+        onContextMenu={event => { if (touchStart.current) event.preventDefault() }}
+        onPointerDown={event => {
+          if (!multiple || !event.isPrimary || event.button !== 0) return
+          event.target.setPointerCapture(event.pointerId)
+          touchStart.current = { clientX: event.clientX, clientY: event.clientY, time: Date.now() }
+          suppressClick.current = false
+          setTouching(true)
+        }}
+        onPointerCancel={() => { touchStart.current = null; setTouching(false) }}
+        onPointerUp={finishSwipe}
+        onClickCapture={event => {
+          if (event.detail && suppressClick.current) {
+            event.preventDefault()
+            event.stopPropagation()
+            suppressClick.current = false
+          }
+        }}>
+        <div className="banner-track" style={{ transform: 'translateX(-' + index * 100 + '%)' }}>
+          {banners.map((banner, i) => <BannerSlide key={banner.id} banner={banner} active={i === index} />)}
+        </div>
+      </div>
     </section>
+  )
+}
+
+function BannerSlide({ banner, active }) {
+  const href = bannerUrl(banner.banner_href ?? banner.cta_href ?? '/sell')
+  const buttons = [
+    [banner.cta_label, bannerUrl(banner.cta_href)],
+    [banner.secondary_cta_label, bannerUrl(banner.secondary_cta_href)],
+  ].filter(([label, link]) => label?.trim() && link)
+  const title = banner.title?.trim()
+  const subtitle = banner.subtitle?.trim()
+  const image = bannerUrl(banner.image_url)
+
+  return (
+    <div className="hero cms-slide" inert={!active} aria-hidden={!active}>
+      {image && <img className="banner-photo" key={image} fetchPriority={active ? 'high' : 'low'} src={image} alt=""
+        onError={event => { event.currentTarget.hidden = true }} />}
+      {href && <Link className="banner-surface" to={href} aria-label={title || subtitle || 'Open featured offer at ' + href} />}
+      {(title || subtitle || buttons.length > 0) && <div className="hero-copy">
+        {title && <h1>{title}</h1>}
+        {subtitle && <p>{subtitle}</p>}
+        {buttons.length > 0 && <div className="hero-actions">
+          {buttons.map(([label, to], i) => <Link key={i} className={'button ' + (i ? 'ghost' : 'lime')} to={to}>{label}</Link>)}
+        </div>}
+      </div>}
+    </div>
   )
 }

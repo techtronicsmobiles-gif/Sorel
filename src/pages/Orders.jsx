@@ -11,7 +11,7 @@ import {
   Truck,
   XCircle,
 } from 'lucide-react'
-import { motion } from 'framer-motion'
+import './orders.css'
 import { DeviceImage, EmptyState } from '../components/UI'
 import { useCatalogue } from '../services/catalogue'
 import { localDay, stages, statusToStage } from '../services/demo'
@@ -25,7 +25,6 @@ import {
   ORDER_STATUS_META,
   PICKUP_STATUS_META,
 } from '../lib/order-state-machine'
-import { brandName } from '../brand'
 
 export function OrderTimeline({ stage, status }) {
   if (stage < 0) {
@@ -67,6 +66,7 @@ export default function Orders({ confirmation = false }) {
   const { models } = useCatalogue()
 
   const lookupRef = confirmation ? id || '' : params.get('order') || ''
+  const submittedLast4 = params.get('last4') || ''
   const [refInput, setRefInput] = useState(lookupRef)
   const [phoneLast4, setPhoneLast4] = useState(params.get('last4') || '')
   const [order, setOrder] = useState(null)
@@ -143,9 +143,9 @@ export default function Orders({ confirmation = false }) {
         .finally(() => {
           if (active) setLoading(false)
         })
-    } else if (!confirmation && lookupRef && /^\d{4}$/.test(phoneLast4)) {
+    } else if (!confirmation && lookupRef && /^\d{4}$/.test(submittedLast4)) {
       apiRequest(
-        `/api/orders/track?reference=${encodeURIComponent(lookupRef)}&phoneLast4=${encodeURIComponent(phoneLast4)}`,
+        `/api/orders/track?reference=${encodeURIComponent(lookupRef)}&phoneLast4=${encodeURIComponent(submittedLast4)}`,
         { auth: false }
       )
         .then((data) => {
@@ -166,7 +166,7 @@ export default function Orders({ confirmation = false }) {
     return () => {
       active = false
     }
-  }, [auth.loading, auth.user, lookupRef, phoneLast4, confirmation])
+  }, [auth.loading, auth.user, lookupRef, submittedLast4, confirmation])
 
   useEffect(() => {
     if (!reschedOpen || !order) return
@@ -190,16 +190,16 @@ export default function Orders({ confirmation = false }) {
     setError('')
     setNotice('')
     if (auth.user) {
-      setParams({ order: cleanedRef })
-      await loadAuthenticatedOrder(cleanedRef)
+      if (cleanedRef === lookupRef) await loadAuthenticatedOrder(cleanedRef)
+      else { setLoading(true); setParams({ order: cleanedRef }) }
     } else {
       const cleanedLast4 = phoneLast4.replace(/\D/g, '').slice(0, 4)
       if (cleanedLast4.length !== 4) {
         setError('Enter the last 4 digits of the booking mobile number, or sign in to view full details.')
         return
       }
-      setParams({ order: cleanedRef, last4: cleanedLast4 })
-      await loadPublicOrder(cleanedRef, cleanedLast4)
+      if (cleanedRef === lookupRef && cleanedLast4 === submittedLast4) await loadPublicOrder(cleanedRef, cleanedLast4)
+      else { setLoading(true); setParams({ order: cleanedRef, last4: cleanedLast4 }) }
     }
   }
 
@@ -308,19 +308,22 @@ export default function Orders({ confirmation = false }) {
   const canReschedule = Boolean(order && CUSTOMER_RESCHEDULABLE_STATUSES.has(order.status))
 
   return (
-    <div className="wrap page">
-      <div className="page-head">
-        <small>{brandName} · Orders</small>
+    <div className="wrap page orders-page">
+      <div className="tracking-intro">
+      <header className="tracking-heading">
+        <PackageSearch size={30} aria-hidden="true" />
         <h1>{confirmation ? 'Pickup booking confirmed' : 'Track your order'}</h1>
         <p>
           {confirmation
             ? 'Your pickup request is saved in our system. Track progress and review your final offer anytime.'
-            : 'Follow your device from pickup through physical inspection, final offer, and payout.'}
+            : 'Check your pickup, inspection and payment status.'}
         </p>
-      </div>
+        {!confirmation && <Link to="/contact">Contact support <span aria-hidden="true">&rarr;</span></Link>}
+      </header>
 
       {!confirmation && (
         <form className="panel track-form" onSubmit={handleLookupSubmit}>
+          <h2>Find your booking</h2>
           <label>
             Order reference
             <input
@@ -334,7 +337,7 @@ export default function Orders({ confirmation = false }) {
           </label>
           {!auth.user && (
             <label>
-              Last 4 digits of mobile
+              Last 4 digits of your mobile number
               <input
                 name="last4"
                 inputMode="numeric"
@@ -353,7 +356,7 @@ export default function Orders({ confirmation = false }) {
           </button>
           {!auth.user && (
             <p className="full">
-              Want to respond to a final offer or reschedule pickup?{' '}
+              Managing an offer or pickup?{' '}
               <Link
                 className="text-link"
                 to={'/login?next=' + encodeURIComponent('/track?order=' + refInput)}
@@ -364,6 +367,7 @@ export default function Orders({ confirmation = false }) {
           )}
         </form>
       )}
+      </div>
 
       {notice && (
         <div className="notice" role="status" style={{ marginBottom: 14 }}>
@@ -385,11 +389,7 @@ export default function Orders({ confirmation = false }) {
 
       {activeOrder && (
         <div className="flow-grid">
-          <motion.section
-            className="panel"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-          >
+          <section className="panel tracking-result">
             <div className="card-head">
               <div className="inline-label">
                 <BadgeCheck size={20} />
@@ -618,7 +618,7 @@ export default function Orders({ confirmation = false }) {
                 )}
               </>
             )}
-          </motion.section>
+          </section>
 
           <aside className="panel device-summary">
             <div className="device-frame">
@@ -677,11 +677,7 @@ export default function Orders({ confirmation = false }) {
         </div>
       )}
 
-      {!confirmation && !activeOrder && !error && !loading && (
-        <EmptyState title="Your timeline will appear here">
-          Enter your SOREĽ order reference above, or sign in to view all bookings in your account.
-        </EmptyState>
-      )}
+
     </div>
   )
 }
